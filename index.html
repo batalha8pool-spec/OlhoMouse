@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Eye Mouse - Protótipo Android</title>
+  <title>Eye Mouse v2 - Olho Dominante + Varredura</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -19,144 +19,143 @@
       justify-content: center;
     }
 
-    /* Vídeo oculto ou pequeno no canto */
     #video {
       position: fixed;
-      top: 12px;
-      right: 12px;
-      width: 96px;
-      height: 128px;
+      top: 10px;
+      right: 10px;
+      width: 84px;
+      height: 112px;
       object-fit: cover;
-      border-radius: 12px;
+      border-radius: 10px;
       border: 2px solid #38bdf8;
-      transform: scaleX(-1); /* Espelha a câmera frontal */
-      opacity: 0.75;
+      transform: scaleX(-1);
+      opacity: 0.7;
       z-index: 10;
       background: #000;
     }
 
-    /* Painel de status / telemetria */
     #hud {
       position: fixed;
-      top: 12px;
-      left: 12px;
-      background: rgba(15, 23, 42, 0.85);
+      top: 10px;
+      left: 10px;
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid #334155;
       border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 12px;
-      line-height: 1.5;
+      padding: 8px 10px;
+      font-size: 11px;
+      line-height: 1.45;
       z-index: 10;
-      max-width: 65vw;
+      max-width: 68vw;
     }
 
-    /* Cursor ocular */
+    /* Cursor com anel de progresso (dwell) */
     #cursor {
       position: fixed;
-      width: 28px;
-      height: 28px;
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
-      border: 3px solid #38bdf8;
-      background: rgba(56, 189, 248, 0.2);
       transform: translate(-50%, -50%);
       pointer-events: none;
       z-index: 1000;
       display: none;
-      transition: background 0.1s;
-    }
-    #cursor.clicking {
-      border-color: #22c55e;
-      background: rgba(34, 197, 94, 0.45);
-      transform: translate(-50%, -50%) scale(0.8);
-    }
-
-    /* Barra de progresso da piscada longa */
-    #blink-bar-wrap {
-      position: fixed;
-      bottom: 16px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 180px;
-      height: 10px;
-      background: #1e293b;
-      border-radius: 99px;
-      overflow: hidden;
-      z-index: 10;
-      border: 1px solid #334155;
-    }
-    #blink-bar {
-      width: 0%;
-      height: 100%;
-      background: #22c55e;
-    }
-
-    /* Botão inicial e controles */
-    .btn {
-      background: #0ea5e9;
-      color: #fff;
-      border: none;
-      border-radius: 14px;
-      padding: 16px 28px;
-      font-size: 16px;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 4px 20px rgba(14, 165, 233, 0.4);
-    }
-    .btn:active { transform: scale(0.96); }
-
-    /* Alvos de teste após calibrar */
-    #playground {
-      display: none;
-      width: 100%;
-      height: 100%;
-      padding: 160px 24px 60px;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-    }
-    .target-btn {
-      background: #1e293b;
-      border: 2px solid #475569;
-      border-radius: 20px;
-      color: #f8fafc;
-      font-size: 20px;
-      font-weight: 600;
-      display: flex;
       align-items: center;
       justify-content: center;
-      text-align: center;
-      padding: 12px;
-      transition: all 0.15s;
     }
-    .target-btn.active {
-      background: #22c55e;
-      border-color: #86efac;
-      color: #052e16;
+    #cursor svg {
+      width: 34px;
+      height: 34px;
+      transform: rotate(-90deg);
+    }
+    #cursor-dot {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #38bdf8;
     }
 
-    /* Ponto de calibração */
+    /* Bolinha de varredura */
     #calib-dot {
       position: fixed;
-      width: 44px;
-      height: 44px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
       background: #f43f5e;
       border: 4px solid #fff;
       transform: translate(-50%, -50%);
       z-index: 900;
       display: none;
-      box-shadow: 0 0 25px rgba(244, 63, 94, 0.8);
+      box-shadow: 0 0 28px rgba(244, 63, 94, 0.9);
+      transition: transform 0.15s ease;
+    }
+    #calib-dot.sampling {
+      background: #facc15;
+      transform: translate(-50%, -50%) scale(1.22);
+      box-shadow: 0 0 32px rgba(250, 204, 21, 0.95);
     }
     #calib-hint {
       position: fixed;
-      bottom: 48px;
+      bottom: 36px;
+      left: 50%;
+      transform: translateX(-50%);
       text-align: center;
-      font-size: 15px;
+      font-size: 14px;
       color: #e2e8f0;
-      background: rgba(15, 23, 42, 0.9);
-      padding: 10px 18px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #334155;
+      padding: 10px 16px;
       border-radius: 12px;
       display: none;
       z-index: 900;
+      width: 86vw;
+      max-width: 360px;
+    }
+
+    .btn {
+      background: #0ea5e9;
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 16px 26px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(14, 165, 233, 0.4);
+    }
+
+    #playground {
+      display: none;
+      width: 100%;
+      height: 100%;
+      padding: 140px 20px 28px;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+      gap: 16px;
+    }
+    .target-btn {
+      background: #1e293b;
+      border: 2px solid #475569;
+      border-radius: 18px;
+      color: #f8fafc;
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 10px;
+      transition: all 0.12s;
+    }
+    .target-btn.active {
+      background: #22c55e;
+      border-color: #86efac;
+      color: #052e16;
+    }
+    .target-btn small {
+      margin-top: 4px;
+      font-size: 12px;
+      opacity: 0.85;
     }
   </style>
 </head>
@@ -165,34 +164,39 @@
   <video id="video" autoplay playsinline muted></video>
 
   <div id="hud">
-    <div><strong>Status:</strong> <span id="status">Aguardando início...</span></div>
-    <div><strong>EAR:</strong> <span id="ear-val">--</span> | <strong>Piscada:</strong> <span id="blink-state">Aberta</span></div>
+    <div><strong>Status:</strong> <span id="status">Aguardando...</span></div>
+    <div><strong>Olho:</strong> Esquerdo (dominante) | <strong>Pts:</strong> <span id="pts-val">0/9</span></div>
     <div><strong>Íris (rel):</strong> <span id="gaze-val">--</span></div>
   </div>
 
-  <div id="cursor"></div>
+  <!-- Cursor com anel SVG de permanência -->
+  <div id="cursor">
+    <svg viewBox="0 0 36 36">
+      <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(56,189,248,0.28)" stroke-width="3.5" />
+      <circle id="dwell-ring" cx="18" cy="18" r="15" fill="none" stroke="#22c55e" stroke-width="3.5"
+        stroke-dasharray="94.25" stroke-dashoffset="94.25" stroke-linecap="round" />
+    </svg>
+    <div id="cursor-dot"></div>
+  </div>
 
-  <div id="blink-bar-wrap"><div id="blink-bar"></div></div>
-
-  <!-- Tela inicial -->
   <div id="start-screen" style="text-align:center; padding:24px;">
-    <h1 style="margin-bottom:12px;">Eye Mouse</h1>
-    <p style="color:#94a3b8; margin-bottom:24px; max-width:300px;">
-      Rastreamento ocular com calibração de 4 pontos e clique por piscada longa (0.7s).
+    <h1 style="margin-bottom:10px;">Eye Mouse v2</h1>
+    <p style="color:#94a3b8; margin-bottom:24px; max-width:300px; line-height:1.45;">
+      Calibração automática por varredura (9 pontos) focada apenas no <strong>olho esquerdo</strong>. Sem piscada dupla.
     </p>
     <button class="btn" id="start-btn">Iniciar Câmera</button>
   </div>
 
-  <!-- Calibração -->
   <div id="calib-dot"></div>
-  <div id="calib-hint">Olhe para o ponto vermelho e toque na tela</div>
+  <div id="calib-hint">Apenas acompanhe a bolinha com o olhar (mantenha a cabeça parada)</div>
 
-  <!-- Área de teste após calibrar -->
   <div id="playground">
-    <button class="target-btn" data-label="Botão 1">Botão 1<br><small>0 cliques</small></button>
-    <button class="target-btn" data-label="Botão 2">Botão 2<br><small>0 cliques</small></button>
-    <button class="target-btn" data-label="Botão 3">Botão 3<br><small>0 cliques</small></button>
-    <button class="target-btn" id="recalib-btn" style="border-color:#38bdf8; color:#38bdf8;">Recalibrar</button>
+    <button class="target-btn" data-label="1">Alvo 1<small>0 cliques</small></button>
+    <button class="target-btn" data-label="2">Alvo 2<small>0 cliques</small></button>
+    <button class="target-btn" data-label="3">Alvo 3<small>0 cliques</small></button>
+    <button class="target-btn" data-label="4">Alvo 4<small>0 cliques</small></button>
+    <button class="target-btn" data-label="5">Alvo 5<small>0 cliques</small></button>
+    <button class="target-btn" id="recalib-btn" style="border-color:#38bdf8; color:#38bdf8;">Recalibrar<small>Varredura 9 pts</small></button>
   </div>
 
   <script type="module">
@@ -200,11 +204,10 @@
 
     const video = document.getElementById("video");
     const statusEl = document.getElementById("status");
-    const earEl = document.getElementById("ear-val");
-    const blinkStateEl = document.getElementById("blink-state");
+    const ptsEl = document.getElementById("pts-val");
     const gazeEl = document.getElementById("gaze-val");
     const cursorEl = document.getElementById("cursor");
-    const blinkBar = document.getElementById("blink-bar");
+    const dwellRing = document.getElementById("dwell-ring");
     const startScreen = document.getElementById("start-screen");
     const startBtn = document.getElementById("start-btn");
     const calibDot = document.getElementById("calib-dot");
@@ -215,47 +218,60 @@
     let faceLandmarker = null;
     let lastVideoTime = -1;
 
-    // Parâmetros ajustáveis
-    const EAR_THRESHOLD = 0.21;       // Abaixo disso considera olho fechado
-    const LONG_BLINK_MS = 700;        // 0.7s de piscada longa = clique
-    const SMOOTHING = 0.2;            // Menor = mais suave, maior = mais rápido
+    // Parâmetros de suavização e clique por permanência (dwell)
+    const DWELL_MS = 1000;        // 1.0s olhando no mesmo botão = clique
+    const DEADZONE_PX = 12;       // Ignora micro-tremores menores que 12px
+    const SMOOTH_SLOW = 0.08;     // Bem firme quando o olho está quase parado
+    const SMOOTH_FAST = 0.28;     // Mais rápido quando você troca de lado
+    const FAST_JUMP_PX = 85;
+    const RING_CIRC = 94.25;
 
-    // Estado de piscada
-    let blinkStartTime = null;
-    let clickFired = false;
+    // Caminho de varredura (zigue-zague em 9 pontos-chave)
+    const sweepPath = [
+      { x: 0.14, y: 0.18 }, { x: 0.50, y: 0.18 }, { x: 0.86, y: 0.18 },
+      { x: 0.86, y: 0.50 }, { x: 0.50, y: 0.50 }, { x: 0.14, y: 0.50 },
+      { x: 0.14, y: 0.82 }, { x: 0.50, y: 0.82 }, { x: 0.86, y: 0.82 }
+    ];
+    const MOVE_MS = 750;    // Tempo para a bolinha andar até o próximo ponto
+    const SETTLE_MS = 350;  // Pausa para o olho estabilizar antes de coletar
+    const SAMPLE_MS = 750;  // Tempo coletando amostras contínuas em cada ponto
 
-    // Estado do cursor suavizado
+    let mode = "idle"; // idle | calibrating | active
+    let sweepIdx = 0;
+    let sweepPhaseStart = 0;
+    let sweepPhase = "move"; // move | settle | sample
+    let prevPos = { x: 0.5, y: 0.5 };
+    let currentSamples = [];
+    let calibPairs = []; // [{ gx, gy, sx, sy }]
+
+    // Coeficientes da regressão polinomial de 2º grau
+    let coeffX = null;
+    let coeffY = null;
+
+    // Estado do cursor e dwell
     let cursorX = window.innerWidth / 2;
     let cursorY = window.innerHeight / 2;
     let currentGaze = { x: 0.5, y: 0.5 };
+    let lastTargetEl = null;
+    let dwellStart = null;
+    let dwellFired = false;
 
-    // Calibração de 4 pontos: Topo-Esq, Topo-Dir, Baixo-Dir, Baixo-Esq
-    const calibTargets = [
-      { x: 0.12, y: 0.18 },
-      { x: 0.88, y: 0.18 },
-      { x: 0.88, y: 0.82 },
-      { x: 0.12, y: 0.82 }
-    ];
-    let calibSamples = [];
-    let mode = "idle"; // idle | calibrating | active
-    let calibIndex = 0;
-
-    // Contadores dos botões de teste
+    // Contadores dos botões
     document.querySelectorAll(".target-btn[data-label]").forEach(btn => {
       let count = 0;
       btn.addEventListener("click", () => {
         count++;
         btn.querySelector("small").textContent = `${count} clique${count > 1 ? "s" : ""}`;
         btn.classList.add("active");
-        setTimeout(() => btn.classList.remove("active"), 350);
+        setTimeout(() => btn.classList.remove("active"), 300);
       });
     });
 
-    recalibBtn.addEventListener("click", () => startCalibration());
+    recalibBtn.addEventListener("click", () => startSweepCalibration());
 
     startBtn.addEventListener("click", async () => {
       startBtn.disabled = true;
-      startBtn.textContent = "Carregando modelo...";
+      startBtn.textContent = "Carregando...";
       statusEl.textContent = "Baixando MediaPipe...";
 
       try {
@@ -281,7 +297,7 @@
         await video.play();
 
         startScreen.style.display = "none";
-        startCalibration();
+        startSweepCalibration();
         requestAnimationFrame(loop);
       } catch (err) {
         statusEl.textContent = "Erro: " + err.message;
@@ -290,152 +306,229 @@
       }
     });
 
-    function startCalibration() {
+    function startSweepCalibration() {
       mode = "calibrating";
-      calibIndex = 0;
-      calibSamples = [];
+      sweepIdx = 0;
+      sweepPhase = "move";
+      sweepPhaseStart = performance.now();
+      prevPos = { x: 0.5, y: 0.5 };
+      calibPairs = [];
+      currentSamples = [];
+      ptsEl.textContent = `0/${sweepPath.length}`;
+
       playground.style.display = "none";
       cursorEl.style.display = "none";
       calibDot.style.display = "block";
+      calibDot.classList.remove("sampling");
       calibHint.style.display = "block";
-      moveCalibDot();
-      statusEl.textContent = "Calibrando (1/4)...";
+      calibHint.textContent = "Acompanhe a bolinha vermelha com o olho esquerdo (ela fica amarela ao coletar)";
+      statusEl.textContent = "Varredura iniciada...";
     }
 
-    function moveCalibDot() {
-      const t = calibTargets[calibIndex];
-      calibDot.style.left = `${t.x * 100}%`;
-      calibDot.style.top = `${t.y * 100}%`;
-      calibHint.textContent = `Olhe para o ponto (${calibIndex + 1}/4) e toque na tela`;
-    }
+    // Rastreia SOMENTE o olho esquerdo (dominante)
+    function computeLeftEyeGaze(lm) {
+      const iris = lm[468]; // centro da íris esquerda
+      const leftCorner = lm[33];
+      const rightCorner = lm[133];
+      const topLid = lm[159];
+      const botLid = lm[145];
 
-    // Registra a amostra de calibração ao tocar na tela
-    window.addEventListener("pointerdown", (e) => {
-      if (mode !== "calibrating") return;
-      calibSamples.push({ x: currentGaze.x, y: currentGaze.y });
-      calibIndex++;
-      if (calibIndex < calibTargets.length) {
-        statusEl.textContent = `Calibrando (${calibIndex + 1}/4)...`;
-        moveCalibDot();
-      } else {
-        mode = "active";
-        calibDot.style.display = "none";
-        calibHint.style.display = "none";
-        playground.style.display = "grid";
-        cursorEl.style.display = "block";
-        statusEl.textContent = "Ativo! Olhe e pisque longo.";
-      }
-    });
-
-    // Distância Euclidiana 2D
-    function dist(a, b) {
-      return Math.hypot(a.x - b.x, a.y - b.y);
-    }
-
-    // Calcula o EAR (Eye Aspect Ratio) médio dos dois olhos
-    function computeEAR(lm) {
-      // Olho esquerdo
-      const lH = dist(lm[33], lm[133]);
-      const lV = dist(lm[159], lm[145]);
-      // Olho direito
-      const rH = dist(lm[362], lm[263]);
-      const rV = dist(lm[386], lm[374]);
-      return ((lV / (lH || 1)) + (rV / (rH || 1))) / 2;
-    }
-
-    // Calcula a posição relativa da íris dentro do olho (espelhada)
-    function computeRelativeGaze(lm) {
-      // Centro da íris esquerda (468) e direita (473)
-      const lIris = lm[468];
-      const rIris = lm[473];
-
-      const lX = (lIris.x - lm[33].x) / ((lm[133].x - lm[33].x) || 1);
-      const lY = (lIris.y - lm[159].y) / ((lm[145].y - lm[159].y) || 1);
-
-      const rX = (rIris.x - lm[362].x) / ((lm[263].x - lm[362].x) || 1);
-      const rY = (rIris.y - lm[386].y) / ((lm[374].y - lm[386].y) || 1);
+      const rx = (iris.x - leftCorner.x) / ((rightCorner.x - leftCorner.x) || 0.0001);
+      const ry = (iris.y - topLid.y) / ((botLid.y - topLid.y) || 0.0001);
 
       // Inverte X porque a câmera frontal é espelhada
-      const rawX = 1 - (lX + rX) / 2;
-      const rawY = (lY + rY) / 2;
-      return { x: rawX, y: rawY };
+      return { x: 1 - rx, y: ry };
     }
 
-    // Mapeia (gazeX, gazeY) para a tela usando interpolação dos 4 cantos calibrados
-    function mapGazeToScreen(gx, gy) {
-      const [tl, tr, br, bl] = calibSamples;
-      const minX = (tl.x + bl.x) / 2;
-      const maxX = (tr.x + br.x) / 2;
-      const minY = (tl.y + tr.y) / 2;
-      const maxY = (bl.y + br.y) / 2;
+    // Mediana para ignorar outliers (piscadas / ruídos)
+    function median(arr) {
+      if (arr.length === 0) return 0.5;
+      const s = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(s.length / 2);
+      return s.length % 2 !== 0 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+    }
 
-      const normX = (gx - minX) / ((maxX - minX) || 0.001);
-      const normY = (gy - minY) / ((maxY - minY) || 0.001);
+    // Features polinomiais de 2º grau: [1, x, y, x^2, x*y, y^2]
+    function polyFeatures(x, y) {
+      return [1, x, y, x * x, x * y, y * y];
+    }
 
-      // Mapeia para o retângulo de calibração (0.12..0.88)
-      const sx = (0.12 + normX * 0.76) * window.innerWidth;
-      const sy = (0.18 + normY * 0.64) * window.innerHeight;
+    // Resolve sistema linear A * w = b (eliminação gaussiana simples)
+    function solveLinear(A, b) {
+      const n = b.length;
+      const M = A.map((row, i) => [...row, b[i]]);
+      for (let i = 0; i < n; i++) {
+        let maxRow = i;
+        for (let k = i + 1; k < n; k++) {
+          if (Math.abs(M[k][i]) > Math.abs(M[maxRow][i])) maxRow = k;
+        }
+        [M[i], M[maxRow]] = [M[maxRow], M[i]];
+        const piv = M[i][i] || 1e-8;
+        for (let j = i; j <= n; j++) M[i][j] /= piv;
+        for (let k = 0; k < n; k++) {
+          if (k === i) continue;
+          const factor = M[k][i];
+          for (let j = i; j <= n; j++) M[k][j] -= factor * M[i][j];
+        }
+      }
+      return M.map(row => row[n]);
+    }
 
+    // Ajusta regressão polinomial com pequena regularização (Ridge)
+    function fitPolynomial(pairs, targetKey) {
+      const m = 6;
+      const ATA = Array.from({ length: m }, () => Array(m).fill(0));
+      const ATb = Array(m).fill(0);
+      const lambda = 1e-4;
+
+      for (const p of pairs) {
+        const phi = polyFeatures(p.gx, p.gy);
+        const y = p[targetKey];
+        for (let i = 0; i < m; i++) {
+          ATb[i] += phi[i] * y;
+          for (let j = 0; j < m; j++) ATA[i][j] += phi[i] * phi[j];
+        }
+      }
+      for (let i = 1; i < m; i++) ATA[i][i] += lambda;
+      return solveLinear(ATA, ATb);
+    }
+
+    function predictScreen(gx, gy) {
+      const phi = polyFeatures(gx, gy);
+      let sx = 0, sy = 0;
+      for (let i = 0; i < phi.length; i++) {
+        sx += phi[i] * coeffX[i];
+        sy += phi[i] * coeffY[i];
+      }
       return {
-        x: Math.max(0, Math.min(window.innerWidth, sx)),
-        y: Math.max(0, Math.min(window.innerHeight, sy))
+        x: Math.max(0, Math.min(window.innerWidth, sx * window.innerWidth)),
+        y: Math.max(0, Math.min(window.innerHeight, sy * window.innerHeight))
       };
     }
 
-    function triggerClickAtCursor() {
-      cursorEl.classList.add("clicking");
-      setTimeout(() => cursorEl.classList.remove("clicking"), 220);
+    function updateSweep(now, hasFace) {
+      const target = sweepPath[sweepIdx];
+      const elapsed = now - sweepPhaseStart;
 
-      // Encontra o elemento sob o cursor e dispara um clique real
+      if (sweepPhase === "move") {
+        calibDot.classList.remove("sampling");
+        const t = Math.min(1, elapsed / MOVE_MS);
+        // Easing suave (ease-in-out)
+        const e = t * t * (3 - 2 * t);
+        const x = prevPos.x + (target.x - prevPos.x) * e;
+        const y = prevPos.y + (target.y - prevPos.y) * e;
+        calibDot.style.left = `${x * 100}%`;
+        calibDot.style.top = `${y * 100}%`;
+
+        if (t >= 1) {
+          sweepPhase = "settle";
+          sweepPhaseStart = now;
+        }
+      } else if (sweepPhase === "settle") {
+        calibDot.style.left = `${target.x * 100}%`;
+        calibDot.style.top = `${target.y * 100}%`;
+        if (elapsed >= SETTLE_MS) {
+          sweepPhase = "sample";
+          sweepPhaseStart = now;
+          currentSamples = [];
+          calibDot.classList.add("sampling");
+          statusEl.textContent = `Coletando ponto ${sweepIdx + 1}/${sweepPath.length}...`;
+        }
+      } else if (sweepPhase === "sample") {
+        if (hasFace) currentSamples.push({ x: currentGaze.x, y: currentGaze.y });
+
+        if (elapsed >= SAMPLE_MS) {
+          if (currentSamples.length > 0) {
+            calibPairs.push({
+              gx: median(currentSamples.map(s => s.x)),
+              gy: median(currentSamples.map(s => s.y)),
+              sx: target.x,
+              sy: target.y
+            });
+          }
+          ptsEl.textContent = `${calibPairs.length}/${sweepPath.length}`;
+          prevPos = target;
+          sweepIdx++;
+
+          if (sweepIdx < sweepPath.length) {
+            sweepPhase = "move";
+            sweepPhaseStart = now;
+          } else {
+            coeffX = fitPolynomial(calibPairs, "sx");
+            coeffY = fitPolynomial(calibPairs, "sy");
+            mode = "active";
+            calibDot.style.display = "none";
+            calibHint.style.display = "none";
+            playground.style.display = "grid";
+            cursorEl.style.display = "flex";
+            statusEl.textContent = "Ativo! Fixe o olhar no botão (1s).";
+          }
+        }
+      }
+    }
+
+    function updateDwell(now) {
       const el = document.elementFromPoint(cursorX, cursorY);
-      if (el) el.click();
+      const btn = el ? el.closest(".target-btn") : null;
+
+      if (btn) {
+        if (btn !== lastTargetEl) {
+          lastTargetEl = btn;
+          dwellStart = now;
+          dwellFired = false;
+        }
+        const elapsed = now - dwellStart;
+        const pct = Math.min(1, elapsed / DWELL_MS);
+        dwellRing.style.strokeDashoffset = `${RING_CIRC * (1 - pct)}`;
+
+        if (elapsed >= DWELL_MS && !dwellFired) {
+          dwellFired = true;
+          btn.click();
+          dwellStart = now;
+          dwellRing.style.strokeDashoffset = `${RING_CIRC}`;
+        }
+      } else {
+        lastTargetEl = null;
+        dwellStart = null;
+        dwellFired = false;
+        dwellRing.style.strokeDashoffset = `${RING_CIRC}`;
+      }
     }
 
     function loop() {
+      const now = performance.now();
+      let hasFace = false;
+
       if (faceLandmarker && video.readyState >= 2) {
-        const now = performance.now();
         if (video.currentTime !== lastVideoTime) {
           lastVideoTime = video.currentTime;
           const result = faceLandmarker.detectForVideo(video, now);
 
           if (result.faceLandmarks && result.faceLandmarks.length > 0) {
-            const lm = result.faceLandmarks[0];
-            currentGaze = computeRelativeGaze(lm);
-            const ear = computeEAR(lm);
-
-            earEl.textContent = ear.toFixed(3);
+            hasFace = true;
+            currentGaze = computeLeftEyeGaze(result.faceLandmarks[0]);
             gazeEl.textContent = `${currentGaze.x.toFixed(2)}, ${currentGaze.y.toFixed(2)}`;
 
-            // Atualiza cursor quando calibrado
-            if (mode === "active") {
-              const target = mapGazeToScreen(currentGaze.x, currentGaze.y);
-              cursorX = cursorX + (target.x - cursorX) * SMOOTHING;
-              cursorY = cursorY + (target.y - cursorY) * SMOOTHING;
+            if (mode === "active" && coeffX && coeffY) {
+              const target = predictScreen(currentGaze.x, currentGaze.y);
+              const d = Math.hypot(target.x - cursorX, target.y - cursorY);
+
+              if (d > DEADZONE_PX) {
+                const alpha = d > FAST_JUMP_PX ? SMOOTH_FAST : SMOOTH_SLOW;
+                cursorX += (target.x - cursorX) * alpha;
+                cursorY += (target.y - cursorY) * alpha;
+              }
+
               cursorEl.style.left = `${cursorX}px`;
               cursorEl.style.top = `${cursorY}px`;
-            }
-
-            // Lógica da piscada longa
-            if (ear < EAR_THRESHOLD) {
-              if (!blinkStartTime) blinkStartTime = now;
-              const elapsed = now - blinkStartTime;
-              const pct = Math.min(100, (elapsed / LONG_BLINK_MS) * 100);
-              blinkBar.style.width = `${pct}%`;
-              blinkStateEl.textContent = "Fechado";
-
-              if (elapsed >= LONG_BLINK_MS && !clickFired && mode === "active") {
-                clickFired = true;
-                triggerClickAtCursor();
-              }
-            } else {
-              blinkStartTime = null;
-              clickFired = false;
-              blinkBar.style.width = "0%";
-              blinkStateEl.textContent = "Aberta";
             }
           }
         }
       }
+
+      if (mode === "calibrating") updateSweep(now, hasFace);
+      if (mode === "active") updateDwell(now);
+
       requestAnimationFrame(loop);
     }
   </script>
