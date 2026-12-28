@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Eye Mouse - Protótipo Android</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Vídeo oculto ou pequeno no canto */
+    #video {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      width: 96px;
+      height: 128px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 2px solid #38bdf8;
+      transform: scaleX(-1); /* Espelha a câmera frontal */
+      opacity: 0.75;
+      z-index: 10;
+      background: #000;
+    }
+
+    /* Painel de status / telemetria */
+    #hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      z-index: 10;
+      max-width: 65vw;
+    }
+
+    /* Cursor ocular */
+    #cursor {
+      position: fixed;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 3px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.2);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 1000;
+      display: none;
+      transition: background 0.1s;
+    }
+    #cursor.clicking {
+      border-color: #22c55e;
+      background: rgba(34, 197, 94, 0.45);
+      transform: translate(-50%, -50%) scale(0.8);
+    }
+
+    /* Barra de progresso da piscada longa */
+    #blink-bar-wrap {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 180px;
+      height: 10px;
+      background: #1e293b;
+      border-radius: 99px;
+      overflow: hidden;
+      z-index: 10;
+      border: 1px solid #334155;
+    }
+    #blink-bar {
+      width: 0%;
+      height: 100%;
+      background: #22c55e;
+    }
+
+    /* Botão inicial e controles */
+    .btn {
+      background: #0ea5e9;
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 16px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(14, 165, 233, 0.4);
+    }
+    .btn:active { transform: scale(0.96); }
+
+    /* Alvos de teste após calibrar */
+    #playground {
+      display: none;
+      width: 100%;
+      height: 100%;
+      padding: 160px 24px 60px;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .target-btn {
+      background: #1e293b;
+      border: 2px solid #475569;
+      border-radius: 20px;
+      color: #f8fafc;
+      font-size: 20px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+      transition: all 0.15s;
+    }
+    .target-btn.active {
+      background: #22c55e;
+      border-color: #86efac;
+      color: #052e16;
+    }
+
+    /* Ponto de calibração */
+    #calib-dot {
+      position: fixed;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #f43f5e;
+      border: 4px solid #fff;
+      transform: translate(-50%, -50%);
+      z-index: 900;
+      display: none;
+      box-shadow: 0 0 25px rgba(244, 63, 94, 0.8);
+    }
+    #calib-hint {
+      position: fixed;
+      bottom: 48px;
+      text-align: center;
+      font-size: 15px;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.9);
+      padding: 10px 18px;
+      border-radius: 12px;
+      display: none;
+      z-index: 900;
+    }
+  </style>
+</head>
+<body>
+
+  <video id="video" autoplay playsinline muted></video>
+
+  <div id="hud">
+    <div><strong>Status:</strong> <span id="status">Aguardando início...</span></div>
+    <div><strong>EAR:</strong> <span id="ear-val">--</span> | <strong>Piscada:</strong> <span id="blink-state">Aberta</span></div>
+    <div><strong>Íris (rel):</strong> <span id="gaze-val">--</span></div>
+  </div>
+
+  <div id="cursor"></div>
+
+  <div id="blink-bar-wrap"><div id="blink-bar"></div></div>
+
+  <!-- Tela inicial -->
+  <div id="start-screen" style="text-align:center; padding:24px;">
+    <h1 style="margin-bottom:12px;">Eye Mouse</h1>
+    <p style="color:#94a3b8; margin-bottom:24px; max-width:300px;">
+      Rastreamento ocular com calibração de 4 pontos e clique por piscada longa (0.7s).
+    </p>
+    <button class="btn" id="start-btn">Iniciar Câmera</button>
+  </div>
+
+  <!-- Calibração -->
+  <div id="calib-dot"></div>
+  <div id="calib-hint">Olhe para o ponto vermelho e toque na tela</div>
+
+  <!-- Área de teste após calibrar -->
+  <div id="playground">
+    <button class="target-btn" data-label="Botão 1">Botão 1<br><small>0 cliques</small></button>
+    <button class="target-btn" data-label="Botão 2">Botão 2<br><small>0 cliques</small></button>
+    <button class="target-btn" data-label="Botão 3">Botão 3<br><small>0 cliques</small></button>
+    <button class="target-btn" id="recalib-btn" style="border-color:#38bdf8; color:#38bdf8;">Recalibrar</button>
+  </div>
+
+  <script type="module">
+    import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    const video = document.getElementById("video");
+    const statusEl = document.getElementById("status");
+    const earEl = document.getElementById("ear-val");
+    const blinkStateEl = document.getElementById("blink-state");
+    const gazeEl = document.getElementById("gaze-val");
+    const cursorEl = document.getElementById("cursor");
+    const blinkBar = document.getElementById("blink-bar");
+    const startScreen = document.getElementById("start-screen");
+    const startBtn = document.getElementById("start-btn");
+    const calibDot = document.getElementById("calib-dot");
+    const calibHint = document.getElementById("calib-hint");
+    const playground = document.getElementById("playground");
+    const recalibBtn = document.getElementById("recalib-btn");
+
+    let faceLandmarker = null;
+    let lastVideoTime = -1;
+
+    // Parâmetros ajustáveis
+    const EAR_THRESHOLD = 0.21;       // Abaixo disso considera olho fechado
+    const LONG_BLINK_MS = 700;        // 0.7s de piscada longa = clique
+    const SMOOTHING = 0.2;            // Menor = mais suave, maior = mais rápido
+
+    // Estado de piscada
+    let blinkStartTime = null;
+    let clickFired = false;
+
+    // Estado do cursor suavizado
+    let cursorX = window.innerWidth / 2;
+    let cursorY = window.innerHeight / 2;
+    let currentGaze = { x: 0.5, y: 0.5 };
+
+    // Calibração de 4 pontos: Topo-Esq, Topo-Dir, Baixo-Dir, Baixo-Esq
+    const calibTargets = [
+      { x: 0.12, y: 0.18 },
+      { x: 0.88, y: 0.18 },
+      { x: 0.88, y: 0.82 },
+      { x: 0.12, y: 0.82 }
+    ];
+    let calibSamples = [];
+    let mode = "idle"; // idle | calibrating | active
+    let calibIndex = 0;
+
+    // Contadores dos botões de teste
+    document.querySelectorAll(".target-btn[data-label]").forEach(btn => {
+      let count = 0;
+      btn.addEventListener("click", () => {
+        count++;
+        btn.querySelector("small").textContent = `${count} clique${count > 1 ? "s" : ""}`;
+        btn.classList.add("active");
+        setTimeout(() => btn.classList.remove("active"), 350);
+      });
+    });
+
+    recalibBtn.addEventListener("click", () => startCalibration());
+
+    startBtn.addEventListener("click", async () => {
+      startBtn.disabled = true;
+      startBtn.textContent = "Carregando modelo...";
+      statusEl.textContent = "Baixando MediaPipe...";
+
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numFaces: 1
+        });
+
+        statusEl.textContent = "Abrindo câmera...";
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+
+        startScreen.style.display = "none";
+        startCalibration();
+        requestAnimationFrame(loop);
+      } catch (err) {
+        statusEl.textContent = "Erro: " + err.message;
+        startBtn.disabled = false;
+        startBtn.textContent = "Tentar novamente";
+      }
+    });
+
+    function startCalibration() {
+      mode = "calibrating";
+      calibIndex = 0;
+      calibSamples = [];
+      playground.style.display = "none";
+      cursorEl.style.display = "none";
+      calibDot.style.display = "block";
+      calibHint.style.display = "block";
+      moveCalibDot();
+      statusEl.textContent = "Calibrando (1/4)...";
+    }
+
+    function moveCalibDot() {
+      const t = calibTargets[calibIndex];
+      calibDot.style.left = `${t.x * 100}%`;
+      calibDot.style.top = `${t.y * 100}%`;
+      calibHint.textContent = `Olhe para o ponto (${calibIndex + 1}/4) e toque na tela`;
+    }
+
+    // Registra a amostra de calibração ao tocar na tela
+    window.addEventListener("pointerdown", (e) => {
+      if (mode !== "calibrating") return;
+      calibSamples.push({ x: currentGaze.x, y: currentGaze.y });
+      calibIndex++;
+      if (calibIndex < calibTargets.length) {
+        statusEl.textContent = `Calibrando (${calibIndex + 1}/4)...`;
+        moveCalibDot();
+      } else {
+        mode = "active";
+        calibDot.style.display = "none";
+        calibHint.style.display = "none";
+        playground.style.display = "grid";
+        cursorEl.style.display = "block";
+        statusEl.textContent = "Ativo! Olhe e pisque longo.";
+      }
+    });
+
+    // Distância Euclidiana 2D
+    function dist(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    // Calcula o EAR (Eye Aspect Ratio) médio dos dois olhos
+    function computeEAR(lm) {
+      // Olho esquerdo
+      const lH = dist(lm[33], lm[133]);
+      const lV = dist(lm[159], lm[145]);
+      // Olho direito
+      const rH = dist(lm[362], lm[263]);
+      const rV = dist(lm[386], lm[374]);
+      return ((lV / (lH || 1)) + (rV / (rH || 1))) / 2;
+    }
+
+    // Calcula a posição relativa da íris dentro do olho (espelhada)
+    function computeRelativeGaze(lm) {
+      // Centro da íris esquerda (468) e direita (473)
+      const lIris = lm[468];
+      const rIris = lm[473];
+
+      const lX = (lIris.x - lm[33].x) / ((lm[133].x - lm[33].x) || 1);
+      const lY = (lIris.y - lm[159].y) / ((lm[145].y - lm[159].y) || 1);
+
+      const rX = (rIris.x - lm[362].x) / ((lm[263].x - lm[362].x) || 1);
+      const rY = (rIris.y - lm[386].y) / ((lm[374].y - lm[386].y) || 1);
+
+      // Inverte X porque a câmera frontal é espelhada
+      const rawX = 1 - (lX + rX) / 2;
+      const rawY = (lY + rY) / 2;
+      return { x: rawX, y: rawY };
+    }
+
+    // Mapeia (gazeX, gazeY) para a tela usando interpolação dos 4 cantos calibrados
+    function mapGazeToScreen(gx, gy) {
+      const [tl, tr, br, bl] = calibSamples;
+      const minX = (tl.x + bl.x) / 2;
+      const maxX = (tr.x + br.x) / 2;
+      const minY = (tl.y + tr.y) / 2;
+      const maxY = (bl.y + br.y) / 2;
+
+      const normX = (gx - minX) / ((maxX - minX) || 0.001);
+      const normY = (gy - minY) / ((maxY - minY) || 0.001);
+
+      // Mapeia para o retângulo de calibração (0.12..0.88)
+      const sx = (0.12 + normX * 0.76) * window.innerWidth;
+      const sy = (0.18 + normY * 0.64) * window.innerHeight;
+
+      return {
+        x: Math.max(0, Math.min(window.innerWidth, sx)),
+        y: Math.max(0, Math.min(window.innerHeight, sy))
+      };
+    }
+
+    function triggerClickAtCursor() {
+      cursorEl.classList.add("clicking");
+      setTimeout(() => cursorEl.classList.remove("clicking"), 220);
+
+      // Encontra o elemento sob o cursor e dispara um clique real
+      const el = document.elementFromPoint(cursorX, cursorY);
+      if (el) el.click();
+    }
+
+    function loop() {
+      if (faceLandmarker && video.readyState >= 2) {
+        const now = performance.now();
+        if (video.currentTime !== lastVideoTime) {
+          lastVideoTime = video.currentTime;
+          const result = faceLandmarker.detectForVideo(video, now);
+
+          if (result.faceLandmarks && result.faceLandmarks.length > 0) {
+            const lm = result.faceLandmarks[0];
+            currentGaze = computeRelativeGaze(lm);
+            const ear = computeEAR(lm);
+
+            earEl.textContent = ear.toFixed(3);
+            gazeEl.textContent = `${currentGaze.x.toFixed(2)}, ${currentGaze.y.toFixed(2)}`;
+
+            // Atualiza cursor quando calibrado
+            if (mode === "active") {
+              const target = mapGazeToScreen(currentGaze.x, currentGaze.y);
+              cursorX = cursorX + (target.x - cursorX) * SMOOTHING;
+              cursorY = cursorY + (target.y - cursorY) * SMOOTHING;
+              cursorEl.style.left = `${cursorX}px`;
+              cursorEl.style.top = `${cursorY}px`;
+            }
+
+            // Lógica da piscada longa
+            if (ear < EAR_THRESHOLD) {
+              if (!blinkStartTime) blinkStartTime = now;
+              const elapsed = now - blinkStartTime;
+              const pct = Math.min(100, (elapsed / LONG_BLINK_MS) * 100);
+              blinkBar.style.width = `${pct}%`;
+              blinkStateEl.textContent = "Fechado";
+
+              if (elapsed >= LONG_BLINK_MS && !clickFired && mode === "active") {
+                clickFired = true;
+                triggerClickAtCursor();
+              }
+            } else {
+              blinkStartTime = null;
+              clickFired = false;
+              blinkBar.style.width = "0%";
+              blinkStateEl.textContent = "Aberta";
+            }
+          }
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+  </script>
+</body>
+</html>
