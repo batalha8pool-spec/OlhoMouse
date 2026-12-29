@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Eye Mouse v2 - Olho Dominante + Varredura</title>
+  <title>Olho Racer - Jogo de Carros com o Olhar</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -17,23 +17,26 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      touch-action: none;
     }
 
+    /* Câmera pequena no canto superior direito */
     #video {
       position: fixed;
       top: 10px;
       right: 10px;
-      width: 84px;
-      height: 112px;
+      width: 72px;
+      height: 96px;
       object-fit: cover;
       border-radius: 10px;
       border: 2px solid #38bdf8;
       transform: scaleX(-1);
-      opacity: 0.7;
-      z-index: 10;
+      opacity: 0.75;
+      z-index: 30;
       background: #000;
     }
 
+    /* HUD de status no topo esquerdo */
     #hud {
       position: fixed;
       top: 10px;
@@ -42,120 +45,131 @@
       border: 1px solid #334155;
       border-radius: 10px;
       padding: 8px 10px;
-      font-size: 11px;
+      font-size: 12px;
       line-height: 1.45;
-      z-index: 10;
-      max-width: 68vw;
+      z-index: 30;
+      max-width: 70vw;
     }
 
-    /* Cursor com anel de progresso (dwell) */
-    #cursor {
+    /* Indicador visual das 3 faixas no topo */
+    #gaze-meter {
       position: fixed;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-      z-index: 1000;
-      display: none;
-      align-items: center;
-      justify-content: center;
-    }
-    #cursor svg {
-      width: 34px;
-      height: 34px;
-      transform: rotate(-90deg);
-    }
-    #cursor-dot {
-      position: absolute;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #38bdf8;
-    }
-
-    /* Bolinha de varredura */
-    #calib-dot {
-      position: fixed;
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      background: #f43f5e;
-      border: 4px solid #fff;
-      transform: translate(-50%, -50%);
-      z-index: 900;
-      display: none;
-      box-shadow: 0 0 28px rgba(244, 63, 94, 0.9);
-      transition: transform 0.15s ease;
-    }
-    #calib-dot.sampling {
-      background: #facc15;
-      transform: translate(-50%, -50%) scale(1.22);
-      box-shadow: 0 0 32px rgba(250, 204, 21, 0.95);
-    }
-    #calib-hint {
-      position: fixed;
-      bottom: 36px;
+      top: 112px;
       left: 50%;
       transform: translateX(-50%);
-      text-align: center;
-      font-size: 14px;
-      color: #e2e8f0;
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid #334155;
-      padding: 10px 16px;
-      border-radius: 12px;
-      display: none;
-      z-index: 900;
       width: 86vw;
-      max-width: 360px;
-    }
-
-    .btn {
-      background: #0ea5e9;
-      color: #fff;
-      border: none;
-      border-radius: 14px;
-      padding: 16px 26px;
-      font-size: 16px;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 4px 20px rgba(14, 165, 233, 0.4);
-    }
-
-    #playground {
-      display: none;
-      width: 100%;
-      height: 100%;
-      padding: 140px 20px 28px;
-      grid-template-columns: 1fr 1fr;
-      grid-template-rows: 1fr 1fr 1fr;
-      gap: 16px;
-    }
-    .target-btn {
+      max-width: 340px;
+      height: 14px;
       background: #1e293b;
-      border: 2px solid #475569;
-      border-radius: 18px;
-      color: #f8fafc;
-      font-size: 18px;
-      font-weight: 600;
+      border-radius: 99px;
+      border: 1px solid #475569;
+      z-index: 30;
+      display: none;
+      overflow: hidden;
+    }
+    #gaze-meter .zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 33.33%;
+      border-right: 1px solid rgba(255,255,255,0.12);
+    }
+    #gaze-meter .zone:nth-child(1) { left: 0; }
+    #gaze-meter .zone:nth-child(2) { left: 33.33%; }
+    #gaze-meter .zone:nth-child(3) { left: 66.66%; border-right: none; }
+    #gaze-pointer {
+      position: absolute;
+      top: 1px;
+      bottom: 1px;
+      width: 12px;
+      border-radius: 99px;
+      background: #38bdf8;
+      transform: translateX(-50%);
+      left: 50%;
+    }
+
+    /* Canvas do jogo */
+    #game {
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+    }
+
+    /* Overlays (Início, Calibração, Game Over) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.9);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 10px;
-      transition: all 0.12s;
+      padding: 24px;
+      z-index: 40;
     }
-    .target-btn.active {
-      background: #22c55e;
-      border-color: #86efac;
-      color: #052e16;
+    .btn {
+      background: #0ea5e9;
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 15px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(14, 165, 233, 0.4);
+      margin-top: 16px;
     }
-    .target-btn small {
-      margin-top: 4px;
+    .btn:active { transform: scale(0.96); }
+
+    /* Alvo de calibração rápida (3 pontos) */
+    #calib-dot {
+      position: fixed;
+      top: 52%;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #f43f5e;
+      border: 4px solid #fff;
+      transform: translate(-50%, -50%);
+      z-index: 50;
+      display: none;
+      box-shadow: 0 0 30px rgba(244, 63, 94, 0.9);
+    }
+    #calib-dot.sampling {
+      background: #facc15;
+      box-shadow: 0 0 34px rgba(250, 204, 21, 0.95);
+    }
+    #calib-text {
+      position: fixed;
+      bottom: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid #334155;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 15px;
+      z-index: 50;
+      display: none;
+      width: 88vw;
+      max-width: 340px;
+      text-align: center;
+    }
+
+    /* Botão discreto para recalibrar durante o jogo */
+    #recalib-btn {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      background: rgba(30, 41, 59, 0.85);
+      color: #cbd5e1;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      padding: 8px 12px;
       font-size: 12px;
-      opacity: 0.85;
+      z-index: 30;
+      display: none;
     }
   </style>
 </head>
@@ -164,116 +178,107 @@
   <video id="video" autoplay playsinline muted></video>
 
   <div id="hud">
-    <div><strong>Status:</strong> <span id="status">Aguardando...</span></div>
-    <div><strong>Olho:</strong> Esquerdo (dominante) | <strong>Pts:</strong> <span id="pts-val">0/9</span></div>
-    <div><strong>Íris (rel):</strong> <span id="gaze-val">--</span></div>
+    <div><strong>Pontos:</strong> <span id="score-val">0</span> | <strong>Vel:</strong> <span id="speed-val">1.0x</span></div>
+    <div><strong>Faixa:</strong> <span id="lane-val">Centro</span> | <strong>X:</strong> <span id="gaze-val">--</span></div>
   </div>
 
-  <!-- Cursor com anel SVG de permanência -->
-  <div id="cursor">
-    <svg viewBox="0 0 36 36">
-      <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(56,189,248,0.28)" stroke-width="3.5" />
-      <circle id="dwell-ring" cx="18" cy="18" r="15" fill="none" stroke="#22c55e" stroke-width="3.5"
-        stroke-dasharray="94.25" stroke-dashoffset="94.25" stroke-linecap="round" />
-    </svg>
-    <div id="cursor-dot"></div>
+  <div id="gaze-meter">
+    <div class="zone"></div><div class="zone"></div><div class="zone"></div>
+    <div id="gaze-pointer"></div>
   </div>
 
-  <div id="start-screen" style="text-align:center; padding:24px;">
-    <h1 style="margin-bottom:10px;">Eye Mouse v2</h1>
-    <p style="color:#94a3b8; margin-bottom:24px; max-width:300px; line-height:1.45;">
-      Calibração automática por varredura (9 pontos) focada apenas no <strong>olho esquerdo</strong>. Sem piscada dupla.
+  <canvas id="game"></canvas>
+
+  <button id="recalib-btn">Recalibrar</button>
+
+  <!-- Tela inicial -->
+  <div id="start-screen" class="overlay">
+    <h1 style="font-size:30px; margin-bottom:10px;">Olho Racer</h1>
+    <p style="color:#94a3b8; max-width:300px; line-height:1.45;">
+      Controle o carro olhando para a <strong>esquerda</strong>, <strong>centro</strong> ou <strong>direita</strong> usando os <strong>dois olhos</strong>.
     </p>
     <button class="btn" id="start-btn">Iniciar Câmera</button>
   </div>
 
-  <div id="calib-dot"></div>
-  <div id="calib-hint">Apenas acompanhe a bolinha com o olhar (mantenha a cabeça parada)</div>
-
-  <div id="playground">
-    <button class="target-btn" data-label="1">Alvo 1<small>0 cliques</small></button>
-    <button class="target-btn" data-label="2">Alvo 2<small>0 cliques</small></button>
-    <button class="target-btn" data-label="3">Alvo 3<small>0 cliques</small></button>
-    <button class="target-btn" data-label="4">Alvo 4<small>0 cliques</small></button>
-    <button class="target-btn" data-label="5">Alvo 5<small>0 cliques</small></button>
-    <button class="target-btn" id="recalib-btn" style="border-color:#38bdf8; color:#38bdf8;">Recalibrar<small>Varredura 9 pts</small></button>
+  <!-- Game Over -->
+  <div id="gameover-screen" class="overlay" style="display:none;">
+    <h1 style="font-size:28px; color:#f43f5e; margin-bottom:8px;">Bateu!</h1>
+    <p style="font-size:18px; margin-bottom:6px;">Pontuação: <strong id="final-score">0</strong></p>
+    <p style="color:#94a3b8; font-size:14px;">Dica: mantenha a cabeça firme e desvie só com o olhar.</p>
+    <button class="btn" id="retry-btn">Jogar Novamente</button>
   </div>
+
+  <!-- Calibração rápida (3 pontos) -->
+  <div id="calib-dot"></div>
+  <div id="calib-text">Olhe para a bolinha</div>
 
   <script type="module">
     import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
     const video = document.getElementById("video");
-    const statusEl = document.getElementById("status");
-    const ptsEl = document.getElementById("pts-val");
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const scoreEl = document.getElementById("score-val");
+    const speedEl = document.getElementById("speed-val");
+    const laneEl = document.getElementById("lane-val");
     const gazeEl = document.getElementById("gaze-val");
-    const cursorEl = document.getElementById("cursor");
-    const dwellRing = document.getElementById("dwell-ring");
+    const gazeMeter = document.getElementById("gaze-meter");
+    const gazePointer = document.getElementById("gaze-pointer");
     const startScreen = document.getElementById("start-screen");
     const startBtn = document.getElementById("start-btn");
+    const gameoverScreen = document.getElementById("gameover-screen");
+    const finalScoreEl = document.getElementById("final-score");
+    const retryBtn = document.getElementById("retry-btn");
     const calibDot = document.getElementById("calib-dot");
-    const calibHint = document.getElementById("calib-hint");
-    const playground = document.getElementById("playground");
+    const calibText = document.getElementById("calib-text");
     const recalibBtn = document.getElementById("recalib-btn");
+
+    // Ajusta o tamanho do canvas
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
 
     let faceLandmarker = null;
     let lastVideoTime = -1;
 
-    // Parâmetros de suavização e clique por permanência (dwell)
-    const DWELL_MS = 1000;        // 1.0s olhando no mesmo botão = clique
-    const DEADZONE_PX = 12;       // Ignora micro-tremores menores que 12px
-    const SMOOTH_SLOW = 0.08;     // Bem firme quando o olho está quase parado
-    const SMOOTH_FAST = 0.28;     // Mais rápido quando você troca de lado
-    const FAST_JUMP_PX = 85;
-    const RING_CIRC = 94.25;
+    // Estado do jogo
+    let mode = "idle"; // idle | calibrating | playing | gameover
+    let score = 0;
+    let baseSpeed = 4.2;
+    let speedMult = 1;
+    let roadOffset = 0;
+    let obstacles = [];
+    let spawnTimer = 0;
 
-    // Caminho de varredura (zigue-zague em 9 pontos-chave)
-    const sweepPath = [
-      { x: 0.14, y: 0.18 }, { x: 0.50, y: 0.18 }, { x: 0.86, y: 0.18 },
-      { x: 0.86, y: 0.50 }, { x: 0.50, y: 0.50 }, { x: 0.14, y: 0.50 },
-      { x: 0.14, y: 0.82 }, { x: 0.50, y: 0.82 }, { x: 0.86, y: 0.82 }
+    // Carro do jogador (faixa 0 = esq, 1 = centro, 2 = dir)
+    let targetLane = 1;
+    let playerLanePos = 1; // interpolado para movimento suave
+
+    // Calibração horizontal (Esquerda, Centro, Direita)
+    const calibSteps = [
+      { label: "Olhe para a ESQUERDA", x: 0.14 },
+      { label: "Olhe para o CENTRO", x: 0.50 },
+      { label: "Olhe para a DIREITA", x: 0.86 }
     ];
-    const MOVE_MS = 750;    // Tempo para a bolinha andar até o próximo ponto
-    const SETTLE_MS = 350;  // Pausa para o olho estabilizar antes de coletar
-    const SAMPLE_MS = 750;  // Tempo coletando amostras contínuas em cada ponto
+    let calibIdx = 0;
+    let calibPhase = "settle"; // settle | sample
+    let calibTimer = 0;
+    let calibSamples = [];
+    let calibResult = { left: 0.35, center: 0.5, right: 0.65 };
 
-    let mode = "idle"; // idle | calibrating | active
-    let sweepIdx = 0;
-    let sweepPhaseStart = 0;
-    let sweepPhase = "move"; // move | settle | sample
-    let prevPos = { x: 0.5, y: 0.5 };
-    let currentSamples = [];
-    let calibPairs = []; // [{ gx, gy, sx, sy }]
+    // Olhar suavizado
+    let rawGazeX = 0.5;
+    let smoothGazeX = 0.5;
+    const SMOOTH_ALPHA = 0.22;
 
-    // Coeficientes da regressão polinomial de 2º grau
-    let coeffX = null;
-    let coeffY = null;
-
-    // Estado do cursor e dwell
-    let cursorX = window.innerWidth / 2;
-    let cursorY = window.innerHeight / 2;
-    let currentGaze = { x: 0.5, y: 0.5 };
-    let lastTargetEl = null;
-    let dwellStart = null;
-    let dwellFired = false;
-
-    // Contadores dos botões
-    document.querySelectorAll(".target-btn[data-label]").forEach(btn => {
-      let count = 0;
-      btn.addEventListener("click", () => {
-        count++;
-        btn.querySelector("small").textContent = `${count} clique${count > 1 ? "s" : ""}`;
-        btn.classList.add("active");
-        setTimeout(() => btn.classList.remove("active"), 300);
-      });
-    });
-
-    recalibBtn.addEventListener("click", () => startSweepCalibration());
-
+    // Botões
     startBtn.addEventListener("click", async () => {
       startBtn.disabled = true;
       startBtn.textContent = "Carregando...";
-      statusEl.textContent = "Baixando MediaPipe...";
-
       try {
         const vision = await FilesetResolver.forVisionTasks(
           "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
@@ -288,7 +293,6 @@
           numFaces: 1
         });
 
-        statusEl.textContent = "Abrindo câmera...";
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
           audio: false
@@ -297,201 +301,175 @@
         await video.play();
 
         startScreen.style.display = "none";
-        startSweepCalibration();
+        startCalibration();
         requestAnimationFrame(loop);
       } catch (err) {
-        statusEl.textContent = "Erro: " + err.message;
+        alert("Erro ao iniciar câmera: " + err.message);
         startBtn.disabled = false;
         startBtn.textContent = "Tentar novamente";
       }
     });
 
-    function startSweepCalibration() {
-      mode = "calibrating";
-      sweepIdx = 0;
-      sweepPhase = "move";
-      sweepPhaseStart = performance.now();
-      prevPos = { x: 0.5, y: 0.5 };
-      calibPairs = [];
-      currentSamples = [];
-      ptsEl.textContent = `0/${sweepPath.length}`;
+    retryBtn.addEventListener("click", () => {
+      gameoverScreen.style.display = "none";
+      startGame();
+    });
 
-      playground.style.display = "none";
-      cursorEl.style.display = "none";
+    recalibBtn.addEventListener("click", () => startCalibration());
+
+    function startCalibration() {
+      mode = "calibrating";
+      calibIdx = 0;
+      calibPhase = "settle";
+      calibTimer = performance.now();
+      calibSamples = [];
+      gazeMeter.style.display = "none";
+      recalibBtn.style.display = "none";
       calibDot.style.display = "block";
       calibDot.classList.remove("sampling");
-      calibHint.style.display = "block";
-      calibHint.textContent = "Acompanhe a bolinha vermelha com o olho esquerdo (ela fica amarela ao coletar)";
-      statusEl.textContent = "Varredura iniciada...";
+      calibText.style.display = "block";
+      calibDot.style.left = `${calibSteps[0].x * 100}%`;
+      calibText.textContent = calibSteps[0].label;
     }
 
-    // Rastreia SOMENTE o olho esquerdo (dominante)
-    function computeLeftEyeGaze(lm) {
-      const iris = lm[468]; // centro da íris esquerda
-      const leftCorner = lm[33];
-      const rightCorner = lm[133];
-      const topLid = lm[159];
-      const botLid = lm[145];
-
-      const rx = (iris.x - leftCorner.x) / ((rightCorner.x - leftCorner.x) || 0.0001);
-      const ry = (iris.y - topLid.y) / ((botLid.y - topLid.y) || 0.0001);
-
-      // Inverte X porque a câmera frontal é espelhada
-      return { x: 1 - rx, y: ry };
+    function startGame() {
+      mode = "playing";
+      score = 0;
+      speedMult = 1;
+      obstacles = [];
+      spawnTimer = 0;
+      targetLane = 1;
+      playerLanePos = 1;
+      gazeMeter.style.display = "block";
+      recalibBtn.style.display = "block";
     }
 
-    // Mediana para ignorar outliers (piscadas / ruídos)
     function median(arr) {
-      if (arr.length === 0) return 0.5;
+      if (!arr.length) return 0.5;
       const s = [...arr].sort((a, b) => a - b);
-      const mid = Math.floor(s.length / 2);
-      return s.length % 2 !== 0 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+      const m = Math.floor(s.length / 2);
+      return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
     }
 
-    // Features polinomiais de 2º grau: [1, x, y, x^2, x*y, y^2]
-    function polyFeatures(x, y) {
-      return [1, x, y, x * x, x * y, y * y];
+    // Média horizontal dos DOIS olhos (espelhada)
+    function computeBothEyesX(lm) {
+      const lIris = lm[468];
+      const rIris = lm[473];
+      const lX = (lIris.x - lm[33].x) / ((lm[133].x - lm[33].x) || 0.0001);
+      const rX = (rIris.x - lm[362].x) / ((lm[263].x - lm[362].x) || 0.0001);
+      return 1 - (lX + rX) / 2;
     }
 
-    // Resolve sistema linear A * w = b (eliminação gaussiana simples)
-    function solveLinear(A, b) {
-      const n = b.length;
-      const M = A.map((row, i) => [...row, b[i]]);
-      for (let i = 0; i < n; i++) {
-        let maxRow = i;
-        for (let k = i + 1; k < n; k++) {
-          if (Math.abs(M[k][i]) > Math.abs(M[maxRow][i])) maxRow = k;
-        }
-        [M[i], M[maxRow]] = [M[maxRow], M[i]];
-        const piv = M[i][i] || 1e-8;
-        for (let j = i; j <= n; j++) M[i][j] /= piv;
-        for (let k = 0; k < n; k++) {
-          if (k === i) continue;
-          const factor = M[k][i];
-          for (let j = i; j <= n; j++) M[k][j] -= factor * M[i][j];
-        }
+    // Mapeia o olhar calibrado para faixa 0 (Esq), 1 (Centro) ou 2 (Dir)
+    function getLaneFromGaze(gx) {
+      const { left, center, right } = calibResult;
+      // Limiares intermediários com pequena folga no centro
+      const midLeft = (left + center) / 2;
+      const midRight = (center + right) / 2;
+      const min = Math.min(left, right);
+      const max = Math.max(left, right);
+      const pct = Math.max(0, Math.min(1, (gx - min) / ((max - min) || 0.001)));
+      gazePointer.style.left = `${pct * 100}%`;
+
+      if (left < right) {
+        if (gx < midLeft) return 0;
+        if (gx > midRight) return 2;
+        return 1;
+      } else {
+        if (gx > midLeft) return 0;
+        if (gx < midRight) return 2;
+        return 1;
       }
-      return M.map(row => row[n]);
     }
 
-    // Ajusta regressão polinomial com pequena regularização (Ridge)
-    function fitPolynomial(pairs, targetKey) {
-      const m = 6;
-      const ATA = Array.from({ length: m }, () => Array(m).fill(0));
-      const ATb = Array(m).fill(0);
-      const lambda = 1e-4;
+    // Geometria da pista
+    function getRoadBounds() {
+      const roadW = Math.min(canvas.width * 0.86, 420);
+      const left = (canvas.width - roadW) / 2;
+      const laneW = roadW / 3;
+      return { roadW, left, laneW };
+    }
 
-      for (const p of pairs) {
-        const phi = polyFeatures(p.gx, p.gy);
-        const y = p[targetKey];
-        for (let i = 0; i < m; i++) {
-          ATb[i] += phi[i] * y;
-          for (let j = 0; j < m; j++) ATA[i][j] += phi[i] * phi[j];
-        }
+    function drawRoad() {
+      const { roadW, left, laneW } = getRoadBounds();
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Asfalto
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(left, 0, roadW, canvas.height);
+
+      // Bordas da pista
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(left - 5, 0, 5, canvas.height);
+      ctx.fillRect(left + roadW, 0, 5, canvas.height);
+
+      // Faixas tracejadas
+      ctx.strokeStyle = "rgba(248, 250, 252, 0.35)";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([34, 34]);
+      ctx.lineDashOffset = -roadOffset;
+
+      for (let i = 1; i <= 2; i++) {
+        const x = left + laneW * i;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
       }
-      for (let i = 1; i < m; i++) ATA[i][i] += lambda;
-      return solveLinear(ATA, ATb);
+      ctx.setLineDash([]);
     }
 
-    function predictScreen(gx, gy) {
-      const phi = polyFeatures(gx, gy);
-      let sx = 0, sy = 0;
-      for (let i = 0; i < phi.length; i++) {
-        sx += phi[i] * coeffX[i];
-        sy += phi[i] * coeffY[i];
-      }
-      return {
-        x: Math.max(0, Math.min(window.innerWidth, sx * window.innerWidth)),
-        y: Math.max(0, Math.min(window.innerHeight, sy * window.innerHeight))
-      };
+    function drawCar(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(x - w / 2, y - h / 2, w, h, 10);
+      ctx.fill();
+
+      // Para-brisa
+      ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
+      ctx.beginPath();
+      ctx.roundRect(x - w * 0.36, y - h * 0.25, w * 0.72, h * 0.22, 4);
+      ctx.fill();
+
+      // Faróis
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(x - w * 0.38, y - h / 2 + 3, 10, 5);
+      ctx.fillRect(x + w * 0.38 - 10, y - h / 2 + 3, 10, 5);
     }
 
-    function updateSweep(now, hasFace) {
-      const target = sweepPath[sweepIdx];
-      const elapsed = now - sweepPhaseStart;
+    function updateCalibration(now, hasFace) {
+      const step = calibSteps[calibIdx];
+      const elapsed = now - calibTimer;
 
-      if (sweepPhase === "move") {
+      if (calibPhase === "settle") {
         calibDot.classList.remove("sampling");
-        const t = Math.min(1, elapsed / MOVE_MS);
-        // Easing suave (ease-in-out)
-        const e = t * t * (3 - 2 * t);
-        const x = prevPos.x + (target.x - prevPos.x) * e;
-        const y = prevPos.y + (target.y - prevPos.y) * e;
-        calibDot.style.left = `${x * 100}%`;
-        calibDot.style.top = `${y * 100}%`;
-
-        if (t >= 1) {
-          sweepPhase = "settle";
-          sweepPhaseStart = now;
-        }
-      } else if (sweepPhase === "settle") {
-        calibDot.style.left = `${target.x * 100}%`;
-        calibDot.style.top = `${target.y * 100}%`;
-        if (elapsed >= SETTLE_MS) {
-          sweepPhase = "sample";
-          sweepPhaseStart = now;
-          currentSamples = [];
+        if (elapsed >= 900) {
+          calibPhase = "sample";
+          calibTimer = now;
+          calibSamples = [];
           calibDot.classList.add("sampling");
-          statusEl.textContent = `Coletando ponto ${sweepIdx + 1}/${sweepPath.length}...`;
-        }
-      } else if (sweepPhase === "sample") {
-        if (hasFace) currentSamples.push({ x: currentGaze.x, y: currentGaze.y });
-
-        if (elapsed >= SAMPLE_MS) {
-          if (currentSamples.length > 0) {
-            calibPairs.push({
-              gx: median(currentSamples.map(s => s.x)),
-              gy: median(currentSamples.map(s => s.y)),
-              sx: target.x,
-              sy: target.y
-            });
-          }
-          ptsEl.textContent = `${calibPairs.length}/${sweepPath.length}`;
-          prevPos = target;
-          sweepIdx++;
-
-          if (sweepIdx < sweepPath.length) {
-            sweepPhase = "move";
-            sweepPhaseStart = now;
-          } else {
-            coeffX = fitPolynomial(calibPairs, "sx");
-            coeffY = fitPolynomial(calibPairs, "sy");
-            mode = "active";
-            calibDot.style.display = "none";
-            calibHint.style.display = "none";
-            playground.style.display = "grid";
-            cursorEl.style.display = "flex";
-            statusEl.textContent = "Ativo! Fixe o olhar no botão (1s).";
-          }
-        }
-      }
-    }
-
-    function updateDwell(now) {
-      const el = document.elementFromPoint(cursorX, cursorY);
-      const btn = el ? el.closest(".target-btn") : null;
-
-      if (btn) {
-        if (btn !== lastTargetEl) {
-          lastTargetEl = btn;
-          dwellStart = now;
-          dwellFired = false;
-        }
-        const elapsed = now - dwellStart;
-        const pct = Math.min(1, elapsed / DWELL_MS);
-        dwellRing.style.strokeDashoffset = `${RING_CIRC * (1 - pct)}`;
-
-        if (elapsed >= DWELL_MS && !dwellFired) {
-          dwellFired = true;
-          btn.click();
-          dwellStart = now;
-          dwellRing.style.strokeDashoffset = `${RING_CIRC}`;
         }
       } else {
-        lastTargetEl = null;
-        dwellStart = null;
-        dwellFired = false;
-        dwellRing.style.strokeDashoffset = `${RING_CIRC}`;
+        if (hasFace) calibSamples.push(rawGazeX);
+        if (elapsed >= 1000) {
+          const val = median(calibSamples);
+          if (calibIdx === 0) calibResult.left = val;
+          if (calibIdx === 1) calibResult.center = val;
+          if (calibIdx === 2) calibResult.right = val;
+
+          calibIdx++;
+          if (calibIdx < calibSteps.length) {
+            calibPhase = "settle";
+            calibTimer = now;
+            calibDot.style.left = `${calibSteps[calibIdx].x * 100}%`;
+            calibText.textContent = calibSteps[calibIdx].label;
+          } else {
+            calibDot.style.display = "none";
+            calibText.style.display = "none";
+            startGame();
+          }
+        }
       }
     }
 
@@ -503,31 +481,71 @@
         if (video.currentTime !== lastVideoTime) {
           lastVideoTime = video.currentTime;
           const result = faceLandmarker.detectForVideo(video, now);
-
           if (result.faceLandmarks && result.faceLandmarks.length > 0) {
             hasFace = true;
-            currentGaze = computeLeftEyeGaze(result.faceLandmarks[0]);
-            gazeEl.textContent = `${currentGaze.x.toFixed(2)}, ${currentGaze.y.toFixed(2)}`;
-
-            if (mode === "active" && coeffX && coeffY) {
-              const target = predictScreen(currentGaze.x, currentGaze.y);
-              const d = Math.hypot(target.x - cursorX, target.y - cursorY);
-
-              if (d > DEADZONE_PX) {
-                const alpha = d > FAST_JUMP_PX ? SMOOTH_FAST : SMOOTH_SLOW;
-                cursorX += (target.x - cursorX) * alpha;
-                cursorY += (target.y - cursorY) * alpha;
-              }
-
-              cursorEl.style.left = `${cursorX}px`;
-              cursorEl.style.top = `${cursorY}px`;
-            }
+            rawGazeX = computeBothEyesX(result.faceLandmarks[0]);
+            smoothGazeX += (rawGazeX - smoothGazeX) * SMOOTH_ALPHA;
+            gazeEl.textContent = smoothGazeX.toFixed(2);
           }
         }
       }
 
-      if (mode === "calibrating") updateSweep(now, hasFace);
-      if (mode === "active") updateDwell(now);
+      drawRoad();
+
+      if (mode === "calibrating") {
+        updateCalibration(now, hasFace);
+      } else if (mode === "playing") {
+        // Atualiza faixa pelo olhar
+        targetLane = getLaneFromGaze(smoothGazeX);
+        laneEl.textContent = targetLane === 0 ? "Esquerda" : targetLane === 1 ? "Centro" : "Direita";
+        playerLanePos += (targetLane - playerLanePos) * 0.18;
+
+        const currentSpeed = baseSpeed * speedMult;
+        roadOffset = (roadOffset + currentSpeed) % 68;
+        spawnTimer += currentSpeed;
+
+        // Gera carros inimigos
+        if (spawnTimer > 210) {
+          spawnTimer = 0;
+          const lane = Math.floor(Math.random() * 3);
+          obstacles.push({ lane, y: -110, color: "#f43f5e" });
+        }
+
+        const { left, laneW } = getRoadBounds();
+        const carW = Math.min(laneW * 0.56, 56);
+        const carH = carW * 1.65;
+        const playerX = left + laneW * (playerLanePos + 0.5);
+        const playerY = canvas.height - 130;
+
+        // Atualiza e desenha obstáculos
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const ob = obstacles[i];
+          ob.y += currentSpeed * 0.92;
+          const ox = left + laneW * (ob.lane + 0.5);
+          drawCar(ox, ob.y, carW, carH, ob.color);
+
+          // Colisão simples
+          if (
+            Math.abs(ox - playerX) < carW * 0.72 &&
+            Math.abs(ob.y - playerY) < carH * 0.78
+          ) {
+            mode = "gameover";
+            finalScoreEl.textContent = score;
+            gameoverScreen.style.display = "flex";
+          }
+
+          if (ob.y > canvas.height + 100) {
+            obstacles.splice(i, 1);
+            score += 10;
+            scoreEl.textContent = score;
+            speedMult = 1 + Math.min(1.6, score / 250);
+            speedEl.textContent = `${speedMult.toFixed(1)}x`;
+          }
+        }
+
+        // Desenha o carro do jogador
+        drawCar(playerX, playerY, carW, carH, "#22c55e");
+      }
 
       requestAnimationFrame(loop);
     }
