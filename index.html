@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Air Mouse - Controle por Pinça</title>
+  <title>Air Mouse Pro - Gestos Completos</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #0f172a;
+      background: #0b1120;
       color: #f8fafc;
       font-family: system-ui, -apple-system, sans-serif;
       height: 100dvh;
@@ -17,52 +17,88 @@
       flex-direction: column;
     }
 
-    /* Mini-câmera no canto superior direito */
+    /* Mini-câmera com esqueleto da mão */
     #video {
       position: fixed;
       top: 12px;
       right: 12px;
-      width: 112px;
-      height: 84px;
+      width: 132px;
+      height: 98px;
       object-fit: cover;
-      border-radius: 10px;
+      border-radius: 12px;
       border: 2px solid #38bdf8;
       transform: scaleX(-1);
-      opacity: 0.85;
-      z-index: 40;
+      opacity: 0.9;
+      z-index: 60;
       background: #000;
     }
     #cam-overlay {
       position: fixed;
       top: 12px;
       right: 12px;
-      width: 112px;
-      height: 84px;
-      border-radius: 10px;
+      width: 132px;
+      height: 98px;
+      border-radius: 12px;
       pointer-events: none;
-      z-index: 41;
+      z-index: 61;
     }
 
-    /* HUD de status */
-    #hud {
+    /* Cabeçalho superior / HUD */
+    header {
       position: fixed;
-      top: 12px;
-      left: 12px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid #334155;
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 12px;
-      line-height: 1.5;
-      z-index: 40;
-      max-width: 65vw;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 156px 12px 14px;
+      background: rgba(11, 17, 32, 0.92);
+      border-bottom: 1px solid #1e293b;
+      z-index: 50;
+      min-height: 118px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
     }
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 99px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      font-weight: 600;
+      font-size: 11px;
+    }
+    .badge.ok { border-color: #22c55e; color: #86efac; }
+    .badge.scroll { border-color: #facc15; color: #fde047; }
+    .badge.pinch { border-color: #38bdf8; color: #7dd3fc; }
+
+    #back-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1.5px solid #38bdf8;
+      border-radius: 10px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+      align-self: flex-start;
+      margin-top: 2px;
+    }
+    #back-btn:active { background: #38bdf8; color: #0f172a; }
 
     /* Cursor flutuante */
     #cursor {
       position: fixed;
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       border-radius: 50%;
       border: 3px solid #38bdf8;
       background: rgba(56, 189, 248, 0.22);
@@ -74,65 +110,55 @@
     }
     #cursor.pinching {
       border-color: #22c55e;
-      background: rgba(34, 197, 94, 0.45);
-      transform: translate(-50%, -50%) scale(0.78);
+      background: rgba(34, 197, 94, 0.48);
+      transform: translate(-50%, -50%) scale(0.75);
+    }
+    #cursor.scrolling {
+      border-color: #facc15;
+      background: rgba(250, 204, 21, 0.35);
+      transform: translate(-50%, -50%) scale(1.2);
     }
 
-    /* Tela inicial */
-    #start-screen {
-      position: fixed;
-      inset: 0;
-      background: #0f172a;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 24px;
-      z-index: 50;
-    }
-    .btn-primary {
-      background: #0ea5e9;
-      color: #fff;
-      border: none;
-      border-radius: 14px;
-      padding: 15px 28px;
-      font-size: 16px;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 4px 20px rgba(14, 165, 233, 0.4);
-      margin-top: 20px;
-    }
-
-    /* Área principal rolável para testes */
-    #workspace {
+    /* Área principal com rolagem */
+    main {
       flex: 1;
       overflow-y: auto;
-      padding: 112px 20px 40px;
+      padding: 132px 18px 40px;
       scroll-behavior: auto;
     }
-    .grid-actions {
+
+    .view { display: none; max-width: 720px; margin: 0 auto; }
+    .view.active { display: block; }
+
+    .hero {
+      margin-bottom: 18px;
+    }
+    .hero h1 { font-size: 24px; margin-bottom: 4px; }
+    .hero p { font-size: 13px; color: #94a3b8; line-height: 1.45; }
+
+    .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 14px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
-    .action-btn {
+    .tile {
       background: #1e293b;
-      border: 2px solid #475569;
-      border-radius: 16px;
+      border: 2px solid #334155;
+      border-radius: 18px;
+      padding: 20px 16px;
       color: #f8fafc;
-      padding: 20px 14px;
-      font-size: 16px;
-      font-weight: 600;
+      text-align: left;
       cursor: pointer;
-      transition: all 0.15s;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
     }
-    .action-btn.clicked {
-      background: #22c55e;
-      border-color: #86efac;
-      color: #052e16;
-    }
+    .tile strong { font-size: 17px; }
+    .tile span { font-size: 12px; color: #94a3b8; }
+    .tile.flash { border-color: #22c55e; background: #14532d; }
+
     .card {
       background: #1e293b;
       border: 1px solid #334155;
@@ -140,15 +166,67 @@
       padding: 18px;
       margin-bottom: 14px;
     }
-    .card h3 {
-      color: #38bdf8;
-      margin-bottom: 6px;
-      font-size: 16px;
+    .card h3 { color: #38bdf8; margin-bottom: 6px; font-size: 16px; }
+    .card p { color: #cbd5e1; font-size: 14px; line-height: 1.55; }
+
+    /* Botões internos */
+    .action-btn {
+      background: #0ea5e9;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 20px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      margin: 6px 6px 6px 0;
     }
-    .card p {
-      color: #cbd5e1;
-      font-size: 14px;
-      line-height: 1.5;
+    .action-btn.secondary {
+      background: #334155;
+      color: #f8fafc;
+    }
+    .action-btn.danger {
+      background: #e11d48;
+    }
+
+    /* Controle de mídia simulado */
+    .player-box {
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .player-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+    .player-status { color: #38bdf8; font-size: 14px; margin-bottom: 14px; }
+    .vol-bar {
+      width: 100%;
+      height: 12px;
+      background: #1e293b;
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .vol-fill {
+      height: 100%;
+      background: #22c55e;
+      width: 50%;
+      transition: width 0.15s;
+    }
+
+    /* Tela inicial */
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      background: #0b1120;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 100;
     }
   </style>
 </head>
@@ -157,42 +235,140 @@
   <video id="video" autoplay playsinline muted></video>
   <canvas id="cam-overlay"></canvas>
 
-  <div id="hud">
-    <div><strong>Mão:</strong> <span id="hand-status">Aguardando</span> | <strong>Pinça:</strong> <span id="pinch-status">Aberta</span></div>
-    <div><strong>Dist:</strong> <span id="dist-val">--</span> | <strong>Ação:</strong> <span id="action-status">Mover</span></div>
-  </div>
+  <header>
+    <div class="hud-row">
+      <span class="badge" id="hand-badge">Mão: --</span>
+      <span class="badge" id="mode-badge">Modo: Mover</span>
+    </div>
+    <div class="hud-row" style="font-size:11px; color:#94a3b8;">
+      <span>Pinça (4+8): clicar</span> • <span>Indicador + Médio (8+12): rolar</span>
+    </div>
+    <button id="back-btn">← Voltar ao Início</button>
+  </header>
 
   <div id="cursor"></div>
 
   <div id="start-screen">
-    <h1 style="font-size:30px; margin-bottom:12px;">Air Mouse</h1>
-    <p style="color:#94a3b8; max-width:340px; line-height:1.5;">
-      Controle à distância com a mão:<br>
-      <strong>Indicador:</strong> mover cursor<br>
-      <strong>Pinça rápida (4+8):</strong> clicar<br>
-      <strong>Pinça + subir/descer:</strong> rolar a tela
+    <h1 style="font-size:30px; margin-bottom:10px;">Air Mouse Pro</h1>
+    <p style="color:#94a3b8; max-width:340px; line-height:1.55; margin-bottom:20px;">
+      <strong>Indicador:</strong> move o cursor<br>
+      <strong>Polegar + Indicador:</strong> clica nos botões<br>
+      <strong>Indicador + Médio colados:</strong> rola a tela (sobe/desce)
     </p>
-    <button class="btn-primary" id="start-btn">Iniciar Câmera</button>
+    <button class="action-btn" id="start-btn" style="padding:16px 32px; font-size:16px;">Iniciar Câmera</button>
   </div>
 
   <main id="workspace">
-    <div class="grid-actions">
-      <button class="action-btn" data-counter="0">Botão A<br><small>0 cliques</small></button>
-      <button class="action-btn" data-counter="0">Botão B<br><small>0 cliques</small></button>
-      <button class="action-btn" data-counter="0">Botão C<br><small>0 cliques</small></button>
-      <button class="action-btn" id="top-btn" style="border-color:#38bdf8; color:#38bdf8;">Voltar ao Topo</button>
-    </div>
 
-    <div class="card">
-      <h3>Como testar o scroll (rolagem)</h3>
-      <p>Feche a pinça entre o polegar e o indicador e mova a mão para cima ou para baixo. A página vai rolar acompanhando o seu gesto.</p>
-    </div>
-    <div class="card"><h3>Bloco de Leitura 1</h3><p>Use este espaço para simular a leitura de um artigo, PDF ou feed à distância no seu tablet sem encostar na tela.</p></div>
-    <div class="card"><h3>Bloco de Leitura 2</h3><p>Se a pinça estiver disparando fácil demais ou difícil de fechar, ajuste o valor de <code>PINCH_THRESHOLD</code> no código.</p></div>
-    <div class="card"><h3>Bloco de Leitura 3</h3><p>Se quiser o cursor mais firme para clicar em botões pequenos, reduza <code>SMOOTHING</code> de 0.25 para 0.15.</p></div>
-    <div class="card"><h3>Bloco de Leitura 4</h3><p>Para maior alcance sem precisar mexer muito o braço, a área útil da câmera já está mapeada com uma pequena margem nas bordas.</p></div>
-    <div class="card"><h3>Bloco de Leitura 5</h3><p>Fim da área de teste. Use a pinça no botão abaixo para subir tudo de novo.</p></div>
-    <button class="action-btn" id="bottom-top-btn" style="width:100%; border-color:#38bdf8; color:#38bdf8; margin-bottom:24px;">Subir para o Início</button>
+    <!-- TELA 1: INÍCIO -->
+    <section id="view-home" class="view active">
+      <div class="hero">
+        <h1>Painel de Controle</h1>
+        <p>Use a pinça para entrar nas funções e os dois dedos colados (indicador + médio) para rolar o conteúdo.</p>
+      </div>
+
+      <div class="grid">
+        <button class="tile" data-open="view-reader">
+          <strong>Leitor</strong>
+          <span>Artigo longo para testar rolagem</span>
+        </button>
+        <button class="tile" data-open="view-media">
+          <strong>Mídia</strong>
+          <span>Play/Pause, faixas e volume</span>
+        </button>
+        <button class="tile" data-open="view-counter">
+          <strong>Contador</strong>
+          <span>Testar cliques rápidos e reset</span>
+        </button>
+        <button class="tile" data-open="view-settings">
+          <strong>Ajustes</strong>
+          <span>Sensibilidade do cursor e scroll</span>
+        </button>
+      </div>
+
+      <div class="card">
+        <h3>Rastreamento completo da mão</h3>
+        <p>Os 5 dedos agora são rastreados e desenhados na mini-câmera no canto superior direito. A ponta do indicador guia o cursor, enquanto a distância entre os dedos define a ação atual.</p>
+      </div>
+    </section>
+
+    <!-- TELA 2: LEITOR -->
+    <section id="view-reader" class="view">
+      <div class="hero">
+        <h1>Leitor à Distância</h1>
+        <p>Cole o indicador e o dedo médio e mova a mão para cima ou para baixo para rolar.</p>
+      </div>
+      <div class="card"><h3>Seção 1 — Ergonomia</h3><p>Usar o indicador e o dedo médio juntos cria uma área de detecção muito estável, evitando que você clique sem querer enquanto tenta ler uma página longa no tablet.</p></div>
+      <div class="card"><h3>Seção 2 — Estabilidade</h3><p>Como os 21 pontos da mão estão ativos, o algoritmo consegue distinguir quando você fecha a pinça com o polegar para clicar e quando encosta o dedo médio no indicador para rolar.</p></div>
+      <div class="card"><h3>Seção 3 — Leitura</h3><p>Se quiser voltar para o menu principal a qualquer momento, basta apontar para o botão "← Voltar ao Início" no topo da tela e fazer a pinça.</p></div>
+      <div class="card"><h3>Seção 4 — Velocidade</h3><p>Você pode ajustar a velocidade de rolagem na tela de Ajustes caso ache que a página está deslizando rápido ou devagar demais.</p></div>
+      <div class="card"><h3>Seção 5 — Fim da Página</h3><p>Você chegou ao final do artigo.</p></div>
+      <button class="action-btn" id="scroll-top-btn">Subir para o Topo</button>
+      <button class="action-btn secondary" data-back>← Voltar ao Início</button>
+    </section>
+
+    <!-- TELA 3: MÍDIA -->
+    <section id="view-media" class="view">
+      <div class="hero">
+        <h1>Controle de Mídia</h1>
+        <p>Simulador de player para testar comandos rápidos com a pinça.</p>
+      </div>
+      <div class="player-box">
+        <div class="player-title" id="track-title">Faixa 1 — Foco Total</div>
+        <div class="player-status" id="play-status">Pausado</div>
+        <div>
+          <button class="action-btn secondary" id="prev-track">⏮ Anterior</button>
+          <button class="action-btn" id="play-toggle">▶ Play</button>
+          <button class="action-btn secondary" id="next-track">Próxima ⏭</button>
+        </div>
+        <div class="vol-bar"><div class="vol-fill" id="vol-fill"></div></div>
+        <div style="font-size:13px; color:#94a3b8; margin-bottom:10px;">Volume: <strong id="vol-val">50%</strong></div>
+        <div>
+          <button class="action-btn secondary" id="vol-down">Volume −</button>
+          <button class="action-btn secondary" id="vol-up">Volume +</button>
+        </div>
+      </div>
+      <button class="action-btn secondary" data-back>← Voltar ao Início</button>
+    </section>
+
+    <!-- TELA 4: CONTADOR -->
+    <section id="view-counter" class="view">
+      <div class="hero">
+        <h1>Contador de Precisão</h1>
+        <p>Ótimo para testar a firmeza da pinça em botões grandes.</p>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="font-size:48px; font-weight:800; color:#38bdf8; margin:12px 0;" id="counter-display">0</div>
+        <div>
+          <button class="action-btn" id="cnt-add">+1</button>
+          <button class="action-btn secondary" id="cnt-add5">+5</button>
+          <button class="action-btn danger" id="cnt-reset">Zerar</button>
+        </div>
+      </div>
+      <button class="action-btn secondary" data-back>← Voltar ao Início</button>
+    </section>
+
+    <!-- TELA 5: AJUSTES -->
+    <section id="view-settings" class="view">
+      <div class="hero">
+        <h1>Ajustes dos Gestos</h1>
+        <p>Altere a sensibilidade em tempo real sem precisar editar o código.</p>
+      </div>
+      <div class="card">
+        <h3>Velocidade do Scroll (Indicador + Médio)</h3>
+        <p style="margin-bottom:10px;">Atual: <strong id="scroll-gain-val">2.4x</strong></p>
+        <button class="action-btn secondary" id="sg-down">Mais lento</button>
+        <button class="action-btn" id="sg-up">Mais rápido</button>
+      </div>
+      <div class="card">
+        <h3>Suavização do Cursor</h3>
+        <p style="margin-bottom:10px;">Atual: <strong id="smooth-val">0.24</strong> (menor = mais firme)</p>
+        <button class="action-btn secondary" id="sm-down">Mais firme</button>
+        <button class="action-btn" id="sm-up">Mais rápido</button>
+      </div>
+      <button class="action-btn secondary" data-back>← Voltar ao Início</button>
+    </section>
+
   </main>
 
   <script type="module">
@@ -202,56 +378,107 @@
     const camOverlay = document.getElementById("cam-overlay");
     const camCtx = camOverlay.getContext("2d");
     const cursorEl = document.getElementById("cursor");
-    const handStatus = document.getElementById("hand-status");
-    const pinchStatus = document.getElementById("pinch-status");
-    const distVal = document.getElementById("dist-val");
-    const actionStatus = document.getElementById("action-status");
+    const handBadge = document.getElementById("hand-badge");
+    const modeBadge = document.getElementById("mode-badge");
+    const backBtn = document.getElementById("back-btn");
     const startScreen = document.getElementById("start-screen");
     const startBtn = document.getElementById("start-btn");
     const workspace = document.getElementById("workspace");
 
-    // Parâmetros ajustáveis
-    const PINCH_THRESHOLD = 0.055; // Distância normalizada entre indicador (8) e polegar (4)
-    const SMOOTHING = 0.25;        // Suavização do cursor (0.15 = mais firme, 0.35 = mais rápido)
-    const SCROLL_GAIN = 2.1;       // Sensibilidade da rolagem ao arrastar com pinça
-    const CLICK_MOVE_LIMIT = 24;   // Se mover menos que 24px durante a pinça, considera clique
+    // Conexões dos 5 dedos para desenhar o esqueleto completo
+    const HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],       // Polegar
+      [0,5],[5,6],[6,7],[7,8],       // Indicador
+      [5,9],[9,10],[10,11],[11,12],  // Médio
+      [9,13],[13,14],[14,15],[15,16],// Anelar
+      [13,17],[17,18],[18,19],[19,20],// Mindinho
+      [0,17]
+    ];
+
+    // Parâmetros ajustáveis em tempo real
+    let PINCH_THRESHOLD = 0.055;   // Polegar (4) + Indicador (8) = clique
+    let SCROLL_THRESHOLD = 0.062;  // Indicador (8) + Médio (12) = scroll
+    let SMOOTHING = 0.24;
+    let SCROLL_GAIN = 2.4;
 
     let handLandmarker = null;
     let lastVideoTime = -1;
-
     let cursorX = window.innerWidth / 2;
     let cursorY = window.innerHeight / 2;
 
     let isPinching = false;
-    let pinchStartX = 0;
-    let pinchStartY = 0;
-    let lastPinchY = 0;
-    let hasScrolled = false;
+    let isScrolling = false;
+    let lastScrollY = 0;
 
-    function resizeCamOverlay() {
-      camOverlay.width = 112;
-      camOverlay.height = 84;
+    camOverlay.width = 132;
+    camOverlay.height = 98;
+
+    // --- Navegação entre telas ---
+    function openView(viewId) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById(viewId).classList.add("active");
+      workspace.scrollTop = 0;
+      backBtn.style.display = viewId === "view-home" ? "none" : "inline-block";
     }
-    resizeCamOverlay();
 
-    // Ações dos botões de teste
-    document.querySelectorAll(".action-btn[data-counter]").forEach(btn => {
+    document.querySelectorAll("[data-open]").forEach(btn => {
       btn.addEventListener("click", () => {
-        const count = Number(btn.dataset.counter) + 1;
-        btn.dataset.counter = count;
-        btn.querySelector("small").textContent = `${count} clique${count > 1 ? "s" : ""}`;
-        btn.classList.add("clicked");
-        setTimeout(() => btn.classList.remove("clicked"), 280);
+        btn.classList.add("flash");
+        setTimeout(() => {
+          btn.classList.remove("flash");
+          openView(btn.dataset.open);
+        }, 120);
       });
     });
 
-    document.getElementById("top-btn").addEventListener("click", () => {
-      workspace.scrollTo({ top: 0, behavior: "smooth" });
+    backBtn.addEventListener("click", () => openView("view-home"));
+    document.querySelectorAll("[data-back]").forEach(btn => {
+      btn.addEventListener("click", () => openView("view-home"));
     });
-    document.getElementById("bottom-top-btn").addEventListener("click", () => {
+    document.getElementById("scroll-top-btn").addEventListener("click", () => {
       workspace.scrollTo({ top: 0, behavior: "smooth" });
     });
 
+    // --- Mídia simulada ---
+    const tracks = ["Faixa 1 — Foco Total", "Faixa 2 — Modo Estudo", "Faixa 3 — Energia"];
+    let trackIdx = 0;
+    let isPlaying = false;
+    let vol = 50;
+    const trackTitle = document.getElementById("track-title");
+    const playStatus = document.getElementById("play-status");
+    const playToggle = document.getElementById("play-toggle");
+    const volFill = document.getElementById("vol-fill");
+    const volVal = document.getElementById("vol-val");
+
+    function updateMedia() {
+      trackTitle.textContent = tracks[trackIdx];
+      playStatus.textContent = isPlaying ? "Tocando agora" : "Pausado";
+      playToggle.textContent = isPlaying ? "⏸ Pause" : "▶ Play";
+      volFill.style.width = `${vol}%`;
+      volVal.textContent = `${vol}%`;
+    }
+    playToggle.addEventListener("click", () => { isPlaying = !isPlaying; updateMedia(); });
+    document.getElementById("prev-track").addEventListener("click", () => { trackIdx = (trackIdx + tracks.length - 1) % tracks.length; updateMedia(); });
+    document.getElementById("next-track").addEventListener("click", () => { trackIdx = (trackIdx + 1) % tracks.length; updateMedia(); });
+    document.getElementById("vol-down").addEventListener("click", () => { vol = Math.max(0, vol - 10); updateMedia(); });
+    document.getElementById("vol-up").addEventListener("click", () => { vol = Math.min(100, vol + 10); updateMedia(); });
+
+    // --- Contador ---
+    let count = 0;
+    const cntDisplay = document.getElementById("counter-display");
+    document.getElementById("cnt-add").addEventListener("click", () => { count++; cntDisplay.textContent = count; });
+    document.getElementById("cnt-add5").addEventListener("click", () => { count += 5; cntDisplay.textContent = count; });
+    document.getElementById("cnt-reset").addEventListener("click", () => { count = 0; cntDisplay.textContent = count; });
+
+    // --- Ajustes ---
+    const sgVal = document.getElementById("scroll-gain-val");
+    const smVal = document.getElementById("smooth-val");
+    document.getElementById("sg-down").addEventListener("click", () => { SCROLL_GAIN = Math.max(1.0, +(SCROLL_GAIN - 0.4).toFixed(1)); sgVal.textContent = `${SCROLL_GAIN}x`; });
+    document.getElementById("sg-up").addEventListener("click", () => { SCROLL_GAIN = Math.min(5.0, +(SCROLL_GAIN + 0.4).toFixed(1)); sgVal.textContent = `${SCROLL_GAIN}x`; });
+    document.getElementById("sm-down").addEventListener("click", () => { SMOOTHING = Math.max(0.10, +(SMOOTHING - 0.04).toFixed(2)); smVal.textContent = SMOOTHING; });
+    document.getElementById("sm-up").addEventListener("click", () => { SMOOTHING = Math.min(0.45, +(SMOOTHING + 0.04).toFixed(2)); smVal.textContent = SMOOTHING; });
+
+    // --- MediaPipe Hand Landmarker ---
     startBtn.addEventListener("click", async () => {
       startBtn.disabled = true;
       startBtn.textContent = "Carregando modelo...";
@@ -286,22 +513,46 @@
       }
     });
 
-    // Mapeia coordenadas normalizadas (0..1) com margem para facilitar alcançar as bordas
     function mapWithMargin(val, min = 0.14, max = 0.86) {
       const clamped = Math.max(min, Math.min(max, val));
       return (clamped - min) / (max - min);
     }
 
     function triggerClickAt(x, y) {
-      // Esconde o cursor por um instante para elementFromPoint acertar o botão real
       cursorEl.style.display = "none";
       const el = document.elementFromPoint(x, y);
       cursorEl.style.display = "block";
-      if (el) el.click();
-      actionStatus.textContent = "Clique!";
-      setTimeout(() => {
-        if (!isPinching) actionStatus.textContent = "Mover";
-      }, 450);
+      if (el) {
+        const clickable = el.closest("button, [data-open], [data-back]") || el;
+        clickable.click();
+      }
+    }
+
+    function drawSkeleton(lm) {
+      camCtx.clearRect(0, 0, camOverlay.width, camOverlay.height);
+      camCtx.strokeStyle = "rgba(148, 163, 184, 0.7)";
+      camCtx.lineWidth = 1.5;
+
+      for (const [a, b] of HAND_CONNECTIONS) {
+        camCtx.beginPath();
+        camCtx.moveTo((1 - lm[a].x) * camOverlay.width, lm[a].y * camOverlay.height);
+        camCtx.lineTo((1 - lm[b].x) * camOverlay.width, lm[b].y * camOverlay.height);
+        camCtx.stroke();
+      }
+
+      // Desenha todas as articulações; destaca pontas 4 (polegar), 8 (indicador) e 12 (médio)
+      for (let i = 0; i < lm.length; i++) {
+        const x = (1 - lm[i].x) * camOverlay.width;
+        const y = lm[i].y * camOverlay.height;
+        camCtx.fillStyle =
+          i === 4 ? "#f43f5e" :
+          i === 8 ? "#38bdf8" :
+          i === 12 ? "#facc15" : "rgba(255,255,255,0.65)";
+        const r = (i === 4 || i === 8 || i === 12) ? 4 : 2;
+        camCtx.beginPath();
+        camCtx.arc(x, y, r, 0, Math.PI * 2);
+        camCtx.fill();
+      }
     }
 
     function loop() {
@@ -311,80 +562,77 @@
         if (video.currentTime !== lastVideoTime) {
           lastVideoTime = video.currentTime;
           const result = handLandmarker.detectForVideo(video, now);
-          camCtx.clearRect(0, 0, camOverlay.width, camOverlay.height);
 
           if (result.landmarks && result.landmarks.length > 0) {
             const lm = result.landmarks[0];
-            const thumb = lm[4]; // Ponta do polegar
-            const index = lm[8]; // Ponta do indicador
+            drawSkeleton(lm);
 
-            // Espelha X para acompanhar a câmera frontal
-            const ix = 1 - index.x;
-            const iy = index.y;
-            const tx = 1 - thumb.x;
-            const ty = thumb.y;
+            handBadge.textContent = "Mão: OK";
+            handBadge.className = "badge ok";
 
-            // Desenha feedback visual na mini-câmera
-            camCtx.strokeStyle = isPinching ? "#22c55e" : "#38bdf8";
-            camCtx.lineWidth = 2;
-            camCtx.beginPath();
-            camCtx.moveTo(tx * camOverlay.width, ty * camOverlay.height);
-            camCtx.lineTo(ix * camOverlay.width, iy * camOverlay.height);
-            camCtx.stroke();
+            const thumb = lm[4];
+            const index = lm[8];
+            const middle = lm[12];
 
-            [ [ix, iy, "#22c55e"], [tx, ty, "#f43f5e"] ].forEach(([x, y, color]) => {
-              camCtx.fillStyle = color;
-              camCtx.beginPath();
-              camCtx.arc(x * camOverlay.width, y * camOverlay.height, 4, 0, Math.PI * 2);
-              camCtx.fill();
-            });
-
-            // Atualiza cursor com suavização
-            const targetX = mapWithMargin(ix) * window.innerWidth;
-            const targetY = mapWithMargin(iy) * window.innerHeight;
+            // Cursor guiado pela ponta do indicador (espelhado)
+            const targetX = mapWithMargin(1 - index.x) * window.innerWidth;
+            const targetY = mapWithMargin(index.y) * window.innerHeight;
             cursorX += (targetX - cursorX) * SMOOTHING;
             cursorY += (targetY - cursorY) * SMOOTHING;
             cursorEl.style.left = `${cursorX}px`;
             cursorEl.style.top = `${cursorY}px`;
 
-            // Distância da pinça (4 -> 8)
-            const d = Math.hypot(index.x - thumb.x, index.y - thumb.y);
-            handStatus.textContent = "OK";
-            distVal.textContent = d.toFixed(3);
+            // Distâncias normalizadas
+            const distPinch = Math.hypot(index.x - thumb.x, index.y - thumb.y);
+            const distScroll = Math.hypot(index.x - middle.x, index.y - middle.y);
 
-            if (d < PINCH_THRESHOLD) {
-              if (!isPinching) {
-                isPinching = true;
-                hasScrolled = false;
-                pinchStartX = cursorX;
-                pinchStartY = cursorY;
-                lastPinchY = cursorY;
-                cursorEl.classList.add("pinching");
-                pinchStatus.textContent = "Fechada";
-              } else {
-                const dy = cursorY - lastPinchY;
-                const totalMove = Math.hypot(cursorX - pinchStartX, cursorY - pinchStartY);
-                if (totalMove > CLICK_MOVE_LIMIT) {
-                  hasScrolled = true;
-                  workspace.scrollTop -= dy * SCROLL_GAIN;
-                  actionStatus.textContent = "Rolando...";
-                }
-                lastPinchY = cursorY;
-              }
-            } else {
-              if (isPinching) {
-                if (!hasScrolled) {
-                  triggerClickAt(cursorX, cursorY);
-                } else {
-                  actionStatus.textContent = "Mover";
-                }
-                isPinching = false;
+            // MODO 1: Indicador + Médio colados = SCROLL
+            if (distScroll < SCROLL_THRESHOLD) {
+              if (!isScrolling) {
+                isScrolling = true;
+                lastScrollY = cursorY;
                 cursorEl.classList.remove("pinching");
-                pinchStatus.textContent = "Aberta";
+                cursorEl.classList.add("scrolling");
+                modeBadge.textContent = "Modo: Rolando";
+                modeBadge.className = "badge scroll";
+              } else {
+                const dy = cursorY - lastScrollY;
+                workspace.scrollTop -= dy * SCROLL_GAIN;
+                lastScrollY = cursorY;
+              }
+              isPinching = false;
+            } else {
+              if (isScrolling) {
+                isScrolling = false;
+                cursorEl.classList.remove("scrolling");
+                modeBadge.textContent = "Modo: Mover";
+                modeBadge.className = "badge";
+              }
+
+              // MODO 2: Polegar + Indicador = CLIQUE
+              if (distPinch < PINCH_THRESHOLD) {
+                if (!isPinching) {
+                  isPinching = true;
+                  cursorEl.classList.add("pinching");
+                  modeBadge.textContent = "Modo: Clique!";
+                  modeBadge.className = "badge pinch";
+                  triggerClickAt(cursorX, cursorY);
+                }
+              } else {
+                if (isPinching) {
+                  isPinching = false;
+                  cursorEl.classList.remove("pinching");
+                  modeBadge.textContent = "Modo: Mover";
+                  modeBadge.className = "badge";
+                }
               }
             }
           } else {
-            handStatus.textContent = "Não detectada";
+            camCtx.clearRect(0, 0, camOverlay.width, camOverlay.height);
+            handBadge.textContent = "Mão: --";
+            handBadge.className = "badge";
+            modeBadge.textContent = "Modo: Mover";
+            modeBadge.className = "badge";
           }
         }
       }
