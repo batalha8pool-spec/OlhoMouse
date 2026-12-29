@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Dedo Racer - Controle pela Ponta do Dedo</title>
+  <title>Air Mouse - Controle por Pinça</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -15,107 +15,83 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      touch-action: none;
     }
 
+    /* Mini-câmera no canto superior direito */
     #video {
       position: fixed;
-      top: 10px;
-      right: 10px;
-      width: 84px;
-      height: 112px;
+      top: 12px;
+      right: 12px;
+      width: 112px;
+      height: 84px;
       object-fit: cover;
       border-radius: 10px;
       border: 2px solid #38bdf8;
       transform: scaleX(-1);
       opacity: 0.85;
-      z-index: 30;
+      z-index: 40;
       background: #000;
     }
-
-    /* Overlay para desenhar o ponto do dedo na mini-câmera */
     #cam-overlay {
       position: fixed;
-      top: 10px;
-      right: 10px;
-      width: 84px;
-      height: 112px;
+      top: 12px;
+      right: 12px;
+      width: 112px;
+      height: 84px;
       border-radius: 10px;
       pointer-events: none;
-      z-index: 31;
+      z-index: 41;
     }
 
+    /* HUD de status */
     #hud {
       position: fixed;
-      top: 10px;
-      left: 10px;
-      background: rgba(15, 23, 42, 0.88);
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.9);
       border: 1px solid #334155;
       border-radius: 10px;
-      padding: 8px 10px;
+      padding: 8px 12px;
       font-size: 12px;
-      line-height: 1.45;
-      z-index: 30;
-      max-width: 68vw;
+      line-height: 1.5;
+      z-index: 40;
+      max-width: 65vw;
     }
 
-    #meter {
+    /* Cursor flutuante */
+    #cursor {
       position: fixed;
-      top: 128px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 86vw;
-      max-width: 340px;
-      height: 14px;
-      background: #1e293b;
-      border-radius: 99px;
-      border: 1px solid #475569;
-      z-index: 30;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 3px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.22);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 1000;
       display: none;
-      overflow: hidden;
+      transition: transform 0.08s ease, border-color 0.08s ease, background 0.08s ease;
     }
-    #meter .zone {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 33.33%;
-      border-right: 1px solid rgba(255,255,255,0.14);
-    }
-    #meter .zone:nth-child(1) { left: 0; }
-    #meter .zone:nth-child(2) { left: 33.33%; }
-    #meter .zone:nth-child(3) { left: 66.66%; border-right: none; }
-    #pointer {
-      position: absolute;
-      top: 1px;
-      bottom: 1px;
-      width: 12px;
-      border-radius: 99px;
-      background: #22c55e;
-      transform: translateX(-50%);
-      left: 50%;
+    #cursor.pinching {
+      border-color: #22c55e;
+      background: rgba(34, 197, 94, 0.45);
+      transform: translate(-50%, -50%) scale(0.78);
     }
 
-    #game {
-      width: 100vw;
-      height: 100dvh;
-      display: block;
-    }
-
-    .overlay {
+    /* Tela inicial */
+    #start-screen {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.9);
+      background: #0f172a;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
       padding: 24px;
-      z-index: 40;
+      z-index: 50;
     }
-    .btn {
+    .btn-primary {
       background: #0ea5e9;
       color: #fff;
       border: none;
@@ -125,9 +101,55 @@
       font-weight: 700;
       cursor: pointer;
       box-shadow: 0 4px 20px rgba(14, 165, 233, 0.4);
-      margin-top: 16px;
+      margin-top: 20px;
     }
-    .btn:active { transform: scale(0.96); }
+
+    /* Área principal rolável para testes */
+    #workspace {
+      flex: 1;
+      overflow-y: auto;
+      padding: 112px 20px 40px;
+      scroll-behavior: auto;
+    }
+    .grid-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .action-btn {
+      background: #1e293b;
+      border: 2px solid #475569;
+      border-radius: 16px;
+      color: #f8fafc;
+      padding: 20px 14px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .action-btn.clicked {
+      background: #22c55e;
+      border-color: #86efac;
+      color: #052e16;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .card h3 {
+      color: #38bdf8;
+      margin-bottom: 6px;
+      font-size: 16px;
+    }
+    .card p {
+      color: #cbd5e1;
+      font-size: 14px;
+      line-height: 1.5;
+    }
   </style>
 </head>
 <body>
@@ -136,30 +158,42 @@
   <canvas id="cam-overlay"></canvas>
 
   <div id="hud">
-    <div><strong>Pontos:</strong> <span id="score-val">0</span> | <strong>Vel:</strong> <span id="speed-val">1.0x</span></div>
-    <div><strong>Faixa:</strong> <span id="lane-val">Centro</span> | <strong>Mão:</strong> <span id="hand-val">Não detectada</span></div>
+    <div><strong>Mão:</strong> <span id="hand-status">Aguardando</span> | <strong>Pinça:</strong> <span id="pinch-status">Aberta</span></div>
+    <div><strong>Dist:</strong> <span id="dist-val">--</span> | <strong>Ação:</strong> <span id="action-status">Mover</span></div>
   </div>
 
-  <div id="meter">
-    <div class="zone"></div><div class="zone"></div><div class="zone"></div>
-    <div id="pointer"></div>
-  </div>
+  <div id="cursor"></div>
 
-  <canvas id="game"></canvas>
-
-  <div id="start-screen" class="overlay">
-    <h1 style="font-size:30px; margin-bottom:10px;">Dedo Racer</h1>
-    <p style="color:#94a3b8; max-width:300px; line-height:1.45;">
-      Controle o carro movendo a <strong>ponta do dedo indicador</strong> na frente da câmera. Não precisa calibrar!
+  <div id="start-screen">
+    <h1 style="font-size:30px; margin-bottom:12px;">Air Mouse</h1>
+    <p style="color:#94a3b8; max-width:340px; line-height:1.5;">
+      Controle à distância com a mão:<br>
+      <strong>Indicador:</strong> mover cursor<br>
+      <strong>Pinça rápida (4+8):</strong> clicar<br>
+      <strong>Pinça + subir/descer:</strong> rolar a tela
     </p>
-    <button class="btn" id="start-btn">Iniciar Câmera</button>
+    <button class="btn-primary" id="start-btn">Iniciar Câmera</button>
   </div>
 
-  <div id="gameover-screen" class="overlay" style="display:none;">
-    <h1 style="font-size:28px; color:#f43f5e; margin-bottom:8px;">Bateu!</h1>
-    <p style="font-size:18px; margin-bottom:6px;">Pontuação: <strong id="final-score">0</strong></p>
-    <button class="btn" id="retry-btn">Jogar Novamente</button>
-  </div>
+  <main id="workspace">
+    <div class="grid-actions">
+      <button class="action-btn" data-counter="0">Botão A<br><small>0 cliques</small></button>
+      <button class="action-btn" data-counter="0">Botão B<br><small>0 cliques</small></button>
+      <button class="action-btn" data-counter="0">Botão C<br><small>0 cliques</small></button>
+      <button class="action-btn" id="top-btn" style="border-color:#38bdf8; color:#38bdf8;">Voltar ao Topo</button>
+    </div>
+
+    <div class="card">
+      <h3>Como testar o scroll (rolagem)</h3>
+      <p>Feche a pinça entre o polegar e o indicador e mova a mão para cima ou para baixo. A página vai rolar acompanhando o seu gesto.</p>
+    </div>
+    <div class="card"><h3>Bloco de Leitura 1</h3><p>Use este espaço para simular a leitura de um artigo, PDF ou feed à distância no seu tablet sem encostar na tela.</p></div>
+    <div class="card"><h3>Bloco de Leitura 2</h3><p>Se a pinça estiver disparando fácil demais ou difícil de fechar, ajuste o valor de <code>PINCH_THRESHOLD</code> no código.</p></div>
+    <div class="card"><h3>Bloco de Leitura 3</h3><p>Se quiser o cursor mais firme para clicar em botões pequenos, reduza <code>SMOOTHING</code> de 0.25 para 0.15.</p></div>
+    <div class="card"><h3>Bloco de Leitura 4</h3><p>Para maior alcance sem precisar mexer muito o braço, a área útil da câmera já está mapeada com uma pequena margem nas bordas.</p></div>
+    <div class="card"><h3>Bloco de Leitura 5</h3><p>Fim da área de teste. Use a pinça no botão abaixo para subir tudo de novo.</p></div>
+    <button class="action-btn" id="bottom-top-btn" style="width:100%; border-color:#38bdf8; color:#38bdf8; margin-bottom:24px;">Subir para o Início</button>
+  </main>
 
   <script type="module">
     import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
@@ -167,49 +201,60 @@
     const video = document.getElementById("video");
     const camOverlay = document.getElementById("cam-overlay");
     const camCtx = camOverlay.getContext("2d");
-    const canvas = document.getElementById("game");
-    const ctx = canvas.getContext("2d");
-
-    const scoreEl = document.getElementById("score-val");
-    const speedEl = document.getElementById("speed-val");
-    const laneEl = document.getElementById("lane-val");
-    const handEl = document.getElementById("hand-val");
-    const meter = document.getElementById("meter");
-    const pointer = document.getElementById("pointer");
+    const cursorEl = document.getElementById("cursor");
+    const handStatus = document.getElementById("hand-status");
+    const pinchStatus = document.getElementById("pinch-status");
+    const distVal = document.getElementById("dist-val");
+    const actionStatus = document.getElementById("action-status");
     const startScreen = document.getElementById("start-screen");
     const startBtn = document.getElementById("start-btn");
-    const gameoverScreen = document.getElementById("gameover-screen");
-    const finalScoreEl = document.getElementById("final-score");
-    const retryBtn = document.getElementById("retry-btn");
+    const workspace = document.getElementById("workspace");
 
-    function resize() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-      camOverlay.width = 84;
-      camOverlay.height = 112;
-    }
-    window.addEventListener("resize", resize);
-    resize();
+    // Parâmetros ajustáveis
+    const PINCH_THRESHOLD = 0.055; // Distância normalizada entre indicador (8) e polegar (4)
+    const SMOOTHING = 0.25;        // Suavização do cursor (0.15 = mais firme, 0.35 = mais rápido)
+    const SCROLL_GAIN = 2.1;       // Sensibilidade da rolagem ao arrastar com pinça
+    const CLICK_MOVE_LIMIT = 24;   // Se mover menos que 24px durante a pinça, considera clique
 
     let handLandmarker = null;
     let lastVideoTime = -1;
 
-    let mode = "idle"; // idle | playing | gameover
-    let score = 0;
-    let baseSpeed = 4.5;
-    let speedMult = 1;
-    let roadOffset = 0;
-    let obstacles = [];
-    let spawnTimer = 0;
+    let cursorX = window.innerWidth / 2;
+    let cursorY = window.innerHeight / 2;
 
-    let targetLane = 1;
-    let playerLanePos = 1;
-    let fingerX = 0.5;
-    let smoothX = 0.5;
+    let isPinching = false;
+    let pinchStartX = 0;
+    let pinchStartY = 0;
+    let lastPinchY = 0;
+    let hasScrolled = false;
+
+    function resizeCamOverlay() {
+      camOverlay.width = 112;
+      camOverlay.height = 84;
+    }
+    resizeCamOverlay();
+
+    // Ações dos botões de teste
+    document.querySelectorAll(".action-btn[data-counter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const count = Number(btn.dataset.counter) + 1;
+        btn.dataset.counter = count;
+        btn.querySelector("small").textContent = `${count} clique${count > 1 ? "s" : ""}`;
+        btn.classList.add("clicked");
+        setTimeout(() => btn.classList.remove("clicked"), 280);
+      });
+    });
+
+    document.getElementById("top-btn").addEventListener("click", () => {
+      workspace.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    document.getElementById("bottom-top-btn").addEventListener("click", () => {
+      workspace.scrollTo({ top: 0, behavior: "smooth" });
+    });
 
     startBtn.addEventListener("click", async () => {
       startBtn.disabled = true;
-      startBtn.textContent = "Carregando...";
+      startBtn.textContent = "Carregando modelo...";
       try {
         const vision = await FilesetResolver.forVisionTasks(
           "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
@@ -232,7 +277,7 @@
         await video.play();
 
         startScreen.style.display = "none";
-        startGame();
+        cursorEl.style.display = "block";
         requestAnimationFrame(loop);
       } catch (err) {
         alert("Erro ao iniciar câmera: " + err.message);
@@ -241,72 +286,22 @@
       }
     });
 
-    retryBtn.addEventListener("click", () => {
-      gameoverScreen.style.display = "none";
-      startGame();
-    });
-
-    function startGame() {
-      mode = "playing";
-      score = 0;
-      speedMult = 1;
-      obstacles = [];
-      spawnTimer = 0;
-      targetLane = 1;
-      playerLanePos = 1;
-      scoreEl.textContent = "0";
-      speedEl.textContent = "1.0x";
-      meter.style.display = "block";
+    // Mapeia coordenadas normalizadas (0..1) com margem para facilitar alcançar as bordas
+    function mapWithMargin(val, min = 0.14, max = 0.86) {
+      const clamped = Math.max(min, Math.min(max, val));
+      return (clamped - min) / (max - min);
     }
 
-    function getRoadBounds() {
-      const roadW = Math.min(canvas.width * 0.86, 420);
-      const left = (canvas.width - roadW) / 2;
-      const laneW = roadW / 3;
-      return { roadW, left, laneW };
-    }
-
-    function drawRoad() {
-      const { roadW, left, laneW } = getRoadBounds();
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(left, 0, roadW, canvas.height);
-
-      ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(left - 5, 0, 5, canvas.height);
-      ctx.fillRect(left + roadW, 0, 5, canvas.height);
-
-      ctx.strokeStyle = "rgba(248, 250, 252, 0.35)";
-      ctx.lineWidth = 4;
-      ctx.setLineDash([34, 34]);
-      ctx.lineDashOffset = -roadOffset;
-
-      for (let i = 1; i <= 2; i++) {
-        const x = left + laneW * i;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, canvas.height);
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-    }
-
-    function drawCar(x, y, w, h, color) {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.roundRect(x - w / 2, y - h / 2, w, h, 10);
-      ctx.fill();
-
-      ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
-      ctx.beginPath();
-      ctx.roundRect(x - w * 0.36, y - h * 0.25, w * 0.72, h * 0.22, 4);
-      ctx.fill();
-
-      ctx.fillStyle = "#fef08a";
-      ctx.fillRect(x - w * 0.38, y - h / 2 + 3, 10, 5);
-      ctx.fillRect(x + w * 0.38 - 10, y - h / 2 + 3, 10, 5);
+    function triggerClickAt(x, y) {
+      // Esconde o cursor por um instante para elementFromPoint acertar o botão real
+      cursorEl.style.display = "none";
+      const el = document.elementFromPoint(x, y);
+      cursorEl.style.display = "block";
+      if (el) el.click();
+      actionStatus.textContent = "Clique!";
+      setTimeout(() => {
+        if (!isPinching) actionStatus.textContent = "Mover";
+      }, 450);
     }
 
     function loop() {
@@ -319,79 +314,80 @@
           camCtx.clearRect(0, 0, camOverlay.width, camOverlay.height);
 
           if (result.landmarks && result.landmarks.length > 0) {
-            const tip = result.landmarks[0][8]; // Ponta do dedo indicador
+            const lm = result.landmarks[0];
+            const thumb = lm[4]; // Ponta do polegar
+            const index = lm[8]; // Ponta do indicador
+
             // Espelha X para acompanhar a câmera frontal
-            fingerX = 1 - tip.x;
-            smoothX += (fingerX - smoothX) * 0.32;
-            handEl.textContent = "OK";
+            const ix = 1 - index.x;
+            const iy = index.y;
+            const tx = 1 - thumb.x;
+            const ty = thumb.y;
 
-            // Desenha bolinha verde na mini-câmera
-            camCtx.fillStyle = "#22c55e";
+            // Desenha feedback visual na mini-câmera
+            camCtx.strokeStyle = isPinching ? "#22c55e" : "#38bdf8";
+            camCtx.lineWidth = 2;
             camCtx.beginPath();
-            camCtx.arc(fingerX * camOverlay.width, tip.y * camOverlay.height, 5, 0, Math.PI * 2);
-            camCtx.fill();
+            camCtx.moveTo(tx * camOverlay.width, ty * camOverlay.height);
+            camCtx.lineTo(ix * camOverlay.width, iy * camOverlay.height);
+            camCtx.stroke();
 
-            pointer.style.left = `${Math.max(0, Math.min(100, smoothX * 100))}%`;
+            [ [ix, iy, "#22c55e"], [tx, ty, "#f43f5e"] ].forEach(([x, y, color]) => {
+              camCtx.fillStyle = color;
+              camCtx.beginPath();
+              camCtx.arc(x * camOverlay.width, y * camOverlay.height, 4, 0, Math.PI * 2);
+              camCtx.fill();
+            });
 
-            // Mapeia para as 3 faixas
-            if (smoothX < 0.36) targetLane = 0;
-            else if (smoothX > 0.64) targetLane = 2;
-            else targetLane = 1;
+            // Atualiza cursor com suavização
+            const targetX = mapWithMargin(ix) * window.innerWidth;
+            const targetY = mapWithMargin(iy) * window.innerHeight;
+            cursorX += (targetX - cursorX) * SMOOTHING;
+            cursorY += (targetY - cursorY) * SMOOTHING;
+            cursorEl.style.left = `${cursorX}px`;
+            cursorEl.style.top = `${cursorY}px`;
+
+            // Distância da pinça (4 -> 8)
+            const d = Math.hypot(index.x - thumb.x, index.y - thumb.y);
+            handStatus.textContent = "OK";
+            distVal.textContent = d.toFixed(3);
+
+            if (d < PINCH_THRESHOLD) {
+              if (!isPinching) {
+                isPinching = true;
+                hasScrolled = false;
+                pinchStartX = cursorX;
+                pinchStartY = cursorY;
+                lastPinchY = cursorY;
+                cursorEl.classList.add("pinching");
+                pinchStatus.textContent = "Fechada";
+              } else {
+                const dy = cursorY - lastPinchY;
+                const totalMove = Math.hypot(cursorX - pinchStartX, cursorY - pinchStartY);
+                if (totalMove > CLICK_MOVE_LIMIT) {
+                  hasScrolled = true;
+                  workspace.scrollTop -= dy * SCROLL_GAIN;
+                  actionStatus.textContent = "Rolando...";
+                }
+                lastPinchY = cursorY;
+              }
+            } else {
+              if (isPinching) {
+                if (!hasScrolled) {
+                  triggerClickAt(cursorX, cursorY);
+                } else {
+                  actionStatus.textContent = "Mover";
+                }
+                isPinching = false;
+                cursorEl.classList.remove("pinching");
+                pinchStatus.textContent = "Aberta";
+              }
+            }
           } else {
-            handEl.textContent = "Não detectada";
+            handStatus.textContent = "Não detectada";
           }
         }
       }
-
-      drawRoad();
-
-      if (mode === "playing") {
-        laneEl.textContent = targetLane === 0 ? "Esquerda" : targetLane === 1 ? "Centro" : "Direita";
-        playerLanePos += (targetLane - playerLanePos) * 0.22;
-
-        const currentSpeed = baseSpeed * speedMult;
-        roadOffset = (roadOffset + currentSpeed) % 68;
-        spawnTimer += currentSpeed;
-
-        if (spawnTimer > 210) {
-          spawnTimer = 0;
-          const lane = Math.floor(Math.random() * 3);
-          obstacles.push({ lane, y: -110, color: "#f43f5e" });
-        }
-
-        const { left, laneW } = getRoadBounds();
-        const carW = Math.min(laneW * 0.56, 56);
-        const carH = carW * 1.65;
-        const playerX = left + laneW * (playerLanePos + 0.5);
-        const playerY = canvas.height - 130;
-
-        for (let i = obstacles.length - 1; i >= 0; i--) {
-          const ob = obstacles[i];
-          ob.y += currentSpeed * 0.92;
-          const ox = left + laneW * (ob.lane + 0.5);
-          drawCar(ox, ob.y, carW, carH, ob.color);
-
-          if (
-            Math.abs(ox - playerX) < carW * 0.72 &&
-            Math.abs(ob.y - playerY) < carH * 0.78
-          ) {
-            mode = "gameover";
-            finalScoreEl.textContent = score;
-            gameoverScreen.style.display = "flex";
-          }
-
-          if (ob.y > canvas.height + 100) {
-            obstacles.splice(i, 1);
-            score += 10;
-            scoreEl.textContent = score;
-            speedMult = 1 + Math.min(1.6, score / 250);
-            speedEl.textContent = `${speedMult.toFixed(1)}x`;
-          }
-        }
-
-        drawCar(playerX, playerY, carW, carH, "#22c55e");
-      }
-
       requestAnimationFrame(loop);
     }
   </script>
