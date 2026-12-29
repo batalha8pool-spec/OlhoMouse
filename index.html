@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Olho Racer - Jogo de Carros com o Olhar</title>
+  <title>Dedo Racer - Controle pela Ponta do Dedo</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -20,23 +20,33 @@
       touch-action: none;
     }
 
-    /* Câmera pequena no canto superior direito */
     #video {
       position: fixed;
       top: 10px;
       right: 10px;
-      width: 72px;
-      height: 96px;
+      width: 84px;
+      height: 112px;
       object-fit: cover;
       border-radius: 10px;
       border: 2px solid #38bdf8;
       transform: scaleX(-1);
-      opacity: 0.75;
+      opacity: 0.85;
       z-index: 30;
       background: #000;
     }
 
-    /* HUD de status no topo esquerdo */
+    /* Overlay para desenhar o ponto do dedo na mini-câmera */
+    #cam-overlay {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      width: 84px;
+      height: 112px;
+      border-radius: 10px;
+      pointer-events: none;
+      z-index: 31;
+    }
+
     #hud {
       position: fixed;
       top: 10px;
@@ -48,13 +58,12 @@
       font-size: 12px;
       line-height: 1.45;
       z-index: 30;
-      max-width: 70vw;
+      max-width: 68vw;
     }
 
-    /* Indicador visual das 3 faixas no topo */
-    #gaze-meter {
+    #meter {
       position: fixed;
-      top: 112px;
+      top: 128px;
       left: 50%;
       transform: translateX(-50%);
       width: 86vw;
@@ -67,35 +76,33 @@
       display: none;
       overflow: hidden;
     }
-    #gaze-meter .zone {
+    #meter .zone {
       position: absolute;
       top: 0;
       bottom: 0;
       width: 33.33%;
-      border-right: 1px solid rgba(255,255,255,0.12);
+      border-right: 1px solid rgba(255,255,255,0.14);
     }
-    #gaze-meter .zone:nth-child(1) { left: 0; }
-    #gaze-meter .zone:nth-child(2) { left: 33.33%; }
-    #gaze-meter .zone:nth-child(3) { left: 66.66%; border-right: none; }
-    #gaze-pointer {
+    #meter .zone:nth-child(1) { left: 0; }
+    #meter .zone:nth-child(2) { left: 33.33%; }
+    #meter .zone:nth-child(3) { left: 66.66%; border-right: none; }
+    #pointer {
       position: absolute;
       top: 1px;
       bottom: 1px;
       width: 12px;
       border-radius: 99px;
-      background: #38bdf8;
+      background: #22c55e;
       transform: translateX(-50%);
       left: 50%;
     }
 
-    /* Canvas do jogo */
     #game {
       width: 100vw;
       height: 100dvh;
       display: block;
     }
 
-    /* Overlays (Início, Calibração, Game Over) */
     .overlay {
       position: fixed;
       inset: 0;
@@ -121,161 +128,85 @@
       margin-top: 16px;
     }
     .btn:active { transform: scale(0.96); }
-
-    /* Alvo de calibração rápida (3 pontos) */
-    #calib-dot {
-      position: fixed;
-      top: 52%;
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      background: #f43f5e;
-      border: 4px solid #fff;
-      transform: translate(-50%, -50%);
-      z-index: 50;
-      display: none;
-      box-shadow: 0 0 30px rgba(244, 63, 94, 0.9);
-    }
-    #calib-dot.sampling {
-      background: #facc15;
-      box-shadow: 0 0 34px rgba(250, 204, 21, 0.95);
-    }
-    #calib-text {
-      position: fixed;
-      bottom: 48px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.95);
-      border: 1px solid #334155;
-      padding: 12px 18px;
-      border-radius: 12px;
-      font-size: 15px;
-      z-index: 50;
-      display: none;
-      width: 88vw;
-      max-width: 340px;
-      text-align: center;
-    }
-
-    /* Botão discreto para recalibrar durante o jogo */
-    #recalib-btn {
-      position: fixed;
-      bottom: 14px;
-      right: 14px;
-      background: rgba(30, 41, 59, 0.85);
-      color: #cbd5e1;
-      border: 1px solid #475569;
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 12px;
-      z-index: 30;
-      display: none;
-    }
   </style>
 </head>
 <body>
 
   <video id="video" autoplay playsinline muted></video>
+  <canvas id="cam-overlay"></canvas>
 
   <div id="hud">
     <div><strong>Pontos:</strong> <span id="score-val">0</span> | <strong>Vel:</strong> <span id="speed-val">1.0x</span></div>
-    <div><strong>Faixa:</strong> <span id="lane-val">Centro</span> | <strong>X:</strong> <span id="gaze-val">--</span></div>
+    <div><strong>Faixa:</strong> <span id="lane-val">Centro</span> | <strong>Mão:</strong> <span id="hand-val">Não detectada</span></div>
   </div>
 
-  <div id="gaze-meter">
+  <div id="meter">
     <div class="zone"></div><div class="zone"></div><div class="zone"></div>
-    <div id="gaze-pointer"></div>
+    <div id="pointer"></div>
   </div>
 
   <canvas id="game"></canvas>
 
-  <button id="recalib-btn">Recalibrar</button>
-
-  <!-- Tela inicial -->
   <div id="start-screen" class="overlay">
-    <h1 style="font-size:30px; margin-bottom:10px;">Olho Racer</h1>
+    <h1 style="font-size:30px; margin-bottom:10px;">Dedo Racer</h1>
     <p style="color:#94a3b8; max-width:300px; line-height:1.45;">
-      Controle o carro olhando para a <strong>esquerda</strong>, <strong>centro</strong> ou <strong>direita</strong> usando os <strong>dois olhos</strong>.
+      Controle o carro movendo a <strong>ponta do dedo indicador</strong> na frente da câmera. Não precisa calibrar!
     </p>
     <button class="btn" id="start-btn">Iniciar Câmera</button>
   </div>
 
-  <!-- Game Over -->
   <div id="gameover-screen" class="overlay" style="display:none;">
     <h1 style="font-size:28px; color:#f43f5e; margin-bottom:8px;">Bateu!</h1>
     <p style="font-size:18px; margin-bottom:6px;">Pontuação: <strong id="final-score">0</strong></p>
-    <p style="color:#94a3b8; font-size:14px;">Dica: mantenha a cabeça firme e desvie só com o olhar.</p>
     <button class="btn" id="retry-btn">Jogar Novamente</button>
   </div>
 
-  <!-- Calibração rápida (3 pontos) -->
-  <div id="calib-dot"></div>
-  <div id="calib-text">Olhe para a bolinha</div>
-
   <script type="module">
-    import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+    import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
     const video = document.getElementById("video");
+    const camOverlay = document.getElementById("cam-overlay");
+    const camCtx = camOverlay.getContext("2d");
     const canvas = document.getElementById("game");
     const ctx = canvas.getContext("2d");
 
     const scoreEl = document.getElementById("score-val");
     const speedEl = document.getElementById("speed-val");
     const laneEl = document.getElementById("lane-val");
-    const gazeEl = document.getElementById("gaze-val");
-    const gazeMeter = document.getElementById("gaze-meter");
-    const gazePointer = document.getElementById("gaze-pointer");
+    const handEl = document.getElementById("hand-val");
+    const meter = document.getElementById("meter");
+    const pointer = document.getElementById("pointer");
     const startScreen = document.getElementById("start-screen");
     const startBtn = document.getElementById("start-btn");
     const gameoverScreen = document.getElementById("gameover-screen");
     const finalScoreEl = document.getElementById("final-score");
     const retryBtn = document.getElementById("retry-btn");
-    const calibDot = document.getElementById("calib-dot");
-    const calibText = document.getElementById("calib-text");
-    const recalibBtn = document.getElementById("recalib-btn");
 
-    // Ajusta o tamanho do canvas
     function resize() {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
+      camOverlay.width = 84;
+      camOverlay.height = 112;
     }
     window.addEventListener("resize", resize);
     resize();
 
-    let faceLandmarker = null;
+    let handLandmarker = null;
     let lastVideoTime = -1;
 
-    // Estado do jogo
-    let mode = "idle"; // idle | calibrating | playing | gameover
+    let mode = "idle"; // idle | playing | gameover
     let score = 0;
-    let baseSpeed = 4.2;
+    let baseSpeed = 4.5;
     let speedMult = 1;
     let roadOffset = 0;
     let obstacles = [];
     let spawnTimer = 0;
 
-    // Carro do jogador (faixa 0 = esq, 1 = centro, 2 = dir)
     let targetLane = 1;
-    let playerLanePos = 1; // interpolado para movimento suave
+    let playerLanePos = 1;
+    let fingerX = 0.5;
+    let smoothX = 0.5;
 
-    // Calibração horizontal (Esquerda, Centro, Direita)
-    const calibSteps = [
-      { label: "Olhe para a ESQUERDA", x: 0.14 },
-      { label: "Olhe para o CENTRO", x: 0.50 },
-      { label: "Olhe para a DIREITA", x: 0.86 }
-    ];
-    let calibIdx = 0;
-    let calibPhase = "settle"; // settle | sample
-    let calibTimer = 0;
-    let calibSamples = [];
-    let calibResult = { left: 0.35, center: 0.5, right: 0.65 };
-
-    // Olhar suavizado
-    let rawGazeX = 0.5;
-    let smoothGazeX = 0.5;
-    const SMOOTH_ALPHA = 0.22;
-
-    // Botões
     startBtn.addEventListener("click", async () => {
       startBtn.disabled = true;
       startBtn.textContent = "Carregando...";
@@ -283,14 +214,14 @@
         const vision = await FilesetResolver.forVisionTasks(
           "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
         );
-        faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
           baseOptions: {
             modelAssetPath:
-              "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+              "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
             delegate: "GPU"
           },
           runningMode: "VIDEO",
-          numFaces: 1
+          numHands: 1
         });
 
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -301,7 +232,7 @@
         await video.play();
 
         startScreen.style.display = "none";
-        startCalibration();
+        startGame();
         requestAnimationFrame(loop);
       } catch (err) {
         alert("Erro ao iniciar câmera: " + err.message);
@@ -315,23 +246,6 @@
       startGame();
     });
 
-    recalibBtn.addEventListener("click", () => startCalibration());
-
-    function startCalibration() {
-      mode = "calibrating";
-      calibIdx = 0;
-      calibPhase = "settle";
-      calibTimer = performance.now();
-      calibSamples = [];
-      gazeMeter.style.display = "none";
-      recalibBtn.style.display = "none";
-      calibDot.style.display = "block";
-      calibDot.classList.remove("sampling");
-      calibText.style.display = "block";
-      calibDot.style.left = `${calibSteps[0].x * 100}%`;
-      calibText.textContent = calibSteps[0].label;
-    }
-
     function startGame() {
       mode = "playing";
       score = 0;
@@ -340,49 +254,11 @@
       spawnTimer = 0;
       targetLane = 1;
       playerLanePos = 1;
-      gazeMeter.style.display = "block";
-      recalibBtn.style.display = "block";
+      scoreEl.textContent = "0";
+      speedEl.textContent = "1.0x";
+      meter.style.display = "block";
     }
 
-    function median(arr) {
-      if (!arr.length) return 0.5;
-      const s = [...arr].sort((a, b) => a - b);
-      const m = Math.floor(s.length / 2);
-      return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-    }
-
-    // Média horizontal dos DOIS olhos (espelhada)
-    function computeBothEyesX(lm) {
-      const lIris = lm[468];
-      const rIris = lm[473];
-      const lX = (lIris.x - lm[33].x) / ((lm[133].x - lm[33].x) || 0.0001);
-      const rX = (rIris.x - lm[362].x) / ((lm[263].x - lm[362].x) || 0.0001);
-      return 1 - (lX + rX) / 2;
-    }
-
-    // Mapeia o olhar calibrado para faixa 0 (Esq), 1 (Centro) ou 2 (Dir)
-    function getLaneFromGaze(gx) {
-      const { left, center, right } = calibResult;
-      // Limiares intermediários com pequena folga no centro
-      const midLeft = (left + center) / 2;
-      const midRight = (center + right) / 2;
-      const min = Math.min(left, right);
-      const max = Math.max(left, right);
-      const pct = Math.max(0, Math.min(1, (gx - min) / ((max - min) || 0.001)));
-      gazePointer.style.left = `${pct * 100}%`;
-
-      if (left < right) {
-        if (gx < midLeft) return 0;
-        if (gx > midRight) return 2;
-        return 1;
-      } else {
-        if (gx > midLeft) return 0;
-        if (gx < midRight) return 2;
-        return 1;
-      }
-    }
-
-    // Geometria da pista
     function getRoadBounds() {
       const roadW = Math.min(canvas.width * 0.86, 420);
       const left = (canvas.width - roadW) / 2;
@@ -395,16 +271,13 @@
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Asfalto
       ctx.fillStyle = "#1e293b";
       ctx.fillRect(left, 0, roadW, canvas.height);
 
-      // Bordas da pista
       ctx.fillStyle = "#38bdf8";
       ctx.fillRect(left - 5, 0, 5, canvas.height);
       ctx.fillRect(left + roadW, 0, 5, canvas.height);
 
-      // Faixas tracejadas
       ctx.strokeStyle = "rgba(248, 250, 252, 0.35)";
       ctx.lineWidth = 4;
       ctx.setLineDash([34, 34]);
@@ -426,85 +299,60 @@
       ctx.roundRect(x - w / 2, y - h / 2, w, h, 10);
       ctx.fill();
 
-      // Para-brisa
       ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
       ctx.beginPath();
       ctx.roundRect(x - w * 0.36, y - h * 0.25, w * 0.72, h * 0.22, 4);
       ctx.fill();
 
-      // Faróis
       ctx.fillStyle = "#fef08a";
       ctx.fillRect(x - w * 0.38, y - h / 2 + 3, 10, 5);
       ctx.fillRect(x + w * 0.38 - 10, y - h / 2 + 3, 10, 5);
     }
 
-    function updateCalibration(now, hasFace) {
-      const step = calibSteps[calibIdx];
-      const elapsed = now - calibTimer;
-
-      if (calibPhase === "settle") {
-        calibDot.classList.remove("sampling");
-        if (elapsed >= 900) {
-          calibPhase = "sample";
-          calibTimer = now;
-          calibSamples = [];
-          calibDot.classList.add("sampling");
-        }
-      } else {
-        if (hasFace) calibSamples.push(rawGazeX);
-        if (elapsed >= 1000) {
-          const val = median(calibSamples);
-          if (calibIdx === 0) calibResult.left = val;
-          if (calibIdx === 1) calibResult.center = val;
-          if (calibIdx === 2) calibResult.right = val;
-
-          calibIdx++;
-          if (calibIdx < calibSteps.length) {
-            calibPhase = "settle";
-            calibTimer = now;
-            calibDot.style.left = `${calibSteps[calibIdx].x * 100}%`;
-            calibText.textContent = calibSteps[calibIdx].label;
-          } else {
-            calibDot.style.display = "none";
-            calibText.style.display = "none";
-            startGame();
-          }
-        }
-      }
-    }
-
     function loop() {
       const now = performance.now();
-      let hasFace = false;
 
-      if (faceLandmarker && video.readyState >= 2) {
+      if (handLandmarker && video.readyState >= 2) {
         if (video.currentTime !== lastVideoTime) {
           lastVideoTime = video.currentTime;
-          const result = faceLandmarker.detectForVideo(video, now);
-          if (result.faceLandmarks && result.faceLandmarks.length > 0) {
-            hasFace = true;
-            rawGazeX = computeBothEyesX(result.faceLandmarks[0]);
-            smoothGazeX += (rawGazeX - smoothGazeX) * SMOOTH_ALPHA;
-            gazeEl.textContent = smoothGazeX.toFixed(2);
+          const result = handLandmarker.detectForVideo(video, now);
+          camCtx.clearRect(0, 0, camOverlay.width, camOverlay.height);
+
+          if (result.landmarks && result.landmarks.length > 0) {
+            const tip = result.landmarks[0][8]; // Ponta do dedo indicador
+            // Espelha X para acompanhar a câmera frontal
+            fingerX = 1 - tip.x;
+            smoothX += (fingerX - smoothX) * 0.32;
+            handEl.textContent = "OK";
+
+            // Desenha bolinha verde na mini-câmera
+            camCtx.fillStyle = "#22c55e";
+            camCtx.beginPath();
+            camCtx.arc(fingerX * camOverlay.width, tip.y * camOverlay.height, 5, 0, Math.PI * 2);
+            camCtx.fill();
+
+            pointer.style.left = `${Math.max(0, Math.min(100, smoothX * 100))}%`;
+
+            // Mapeia para as 3 faixas
+            if (smoothX < 0.36) targetLane = 0;
+            else if (smoothX > 0.64) targetLane = 2;
+            else targetLane = 1;
+          } else {
+            handEl.textContent = "Não detectada";
           }
         }
       }
 
       drawRoad();
 
-      if (mode === "calibrating") {
-        updateCalibration(now, hasFace);
-      } else if (mode === "playing") {
-        // Atualiza faixa pelo olhar
-        targetLane = getLaneFromGaze(smoothGazeX);
+      if (mode === "playing") {
         laneEl.textContent = targetLane === 0 ? "Esquerda" : targetLane === 1 ? "Centro" : "Direita";
-        playerLanePos += (targetLane - playerLanePos) * 0.18;
+        playerLanePos += (targetLane - playerLanePos) * 0.22;
 
         const currentSpeed = baseSpeed * speedMult;
         roadOffset = (roadOffset + currentSpeed) % 68;
         spawnTimer += currentSpeed;
 
-        // Gera carros inimigos
         if (spawnTimer > 210) {
           spawnTimer = 0;
           const lane = Math.floor(Math.random() * 3);
@@ -517,14 +365,12 @@
         const playerX = left + laneW * (playerLanePos + 0.5);
         const playerY = canvas.height - 130;
 
-        // Atualiza e desenha obstáculos
         for (let i = obstacles.length - 1; i >= 0; i--) {
           const ob = obstacles[i];
           ob.y += currentSpeed * 0.92;
           const ox = left + laneW * (ob.lane + 0.5);
           drawCar(ox, ob.y, carW, carH, ob.color);
 
-          // Colisão simples
           if (
             Math.abs(ox - playerX) < carW * 0.72 &&
             Math.abs(ob.y - playerY) < carH * 0.78
@@ -543,7 +389,6 @@
           }
         }
 
-        // Desenha o carro do jogador
         drawCar(playerX, playerY, carW, carH, "#22c55e");
       }
 
